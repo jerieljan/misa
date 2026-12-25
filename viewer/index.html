@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mass slides</title>
+<style>@@css@@</style>
+<body>
+<aside id="library">
+  <header><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><path fill="#0e7490" d="M2 32V15Q2 6 16 1Q30 6 30 15V32Z"/><path stroke="white" stroke-width="2.2" d="M16 9V27M9 15H23"/></svg>Mass slides<button id="closeLib" class="mobile" aria-label="Close library" data-icon="close"></button></header>
+  <div class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="Search titles or lyrics" aria-label="Search titles or lyrics"><kbd>/</kbd></div>
+  <div class="filters"><select id="kind" aria-label="Presentation type"><option value="">All presentations</option></select><span id="total"></span></div>
+  <button id="resume" hidden data-icon="left"></button>
+  <nav id="list" aria-label="Presentations"></nav>
+</aside>
+<main>
+  <header>
+    <button class="mobile" aria-label="Open library" id="openLib" data-icon="menu"></button>
+    <div class="identity"><h1 id="title"></h1><div id="version"></div></div>
+    <label class="theme"><span data-icon="palette"></span><select aria-label="Theme" id="theme"><option value="dawn">Dawn</option><option value="classic">Classic</option><option value="contrast">Contrast</option></select></label>
+    <button id="present" data-icon="play">Present</button>
+  </header>
+  <div id="work">
+    <div id="stage"><div class="screen" id="preview"></div></div>
+    <div class="controls">
+      <div id="section"></div>
+      <div class="paging"><button id="back" title="Previous slide (←)" aria-label="Previous slide" data-icon="left"></button><span id="counter" aria-live="polite"></span><button id="next" title="Next slide (→)" aria-label="Next slide" data-icon="right"></button></div>
+      <div class="tools"><button id="notes" data-icon="note" aria-expanded="false" aria-controls="noteText">Notes</button><button id="help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" data-icon="keyboard"></button></div>
+    </div>
+    <div id="noteText" hidden></div>
+    <div id="warning" role="status" hidden></div>
+  </div>
+  <div id="strip" aria-label="Slide thumbnails"></div>
+</main>
+<div id="measure" class="screen" aria-hidden="true"></div>
+<dialog id="shortcuts"><button data-icon="close" aria-label="Close" onclick="this.closest('dialog').close()"></button>
+<h2>Keyboard shortcuts</h2>
+<p>Search the library <kbd>/</kbd></p><p>Previous and next <kbd>← &nbsp; →</kbd></p><p>Advance <kbd>Space</kbd></p><p>First and last <kbd>Home &nbsp; End</kbd></p><p>Present <kbd>F</kbd></p><p>Black screen while presenting <kbd>B</kbd></p><p>Exit presentation <kbd>Esc</kbd></p><p>Show shortcuts <kbd>?</kbd></p>
+</dialog>
+<script type="application/json" id="data">@@data@@</script>
+<script>@@js@@</script>
+</body></html>

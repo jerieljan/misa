@@ -1,0 +1,80 @@
+# Presentation format v1
+
+[Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Mass](presentations/service/mass-key-ab734e1a.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-pptx-e879b05d.md)
+
+Edit Markdown in `presentations/`. Each file contains one complete text presentation. Songs, prayers, announcements and whole services follow the same rules. The file's identity comes from its `id`, so moving or renaming it does not break references. Keep the ID when revising a presentation. Give each new variation a new ID.
+
+Run `uv run tools/presentations.py build` after editing. The compiler reads only the Markdown tree. It recreates the [catalog](dist/catalog.json), [search index](dist/search.json), [browse page](dist/INDEX.md) and one JSON file per presentation in `dist/decks/`. Use the catalog as the list of current decks. Old generated files may remain after a rename or deletion. Keep source changes in Markdown.
+
+## Write a presentation
+
+Only the four header fields shown below are required. A blank line separates paragraphs on the same slide. The line with three dashes after the header starts a new slide.
+
+```markdown
+---
+format: presentation/1
+id: parish-welcome
+title: Parish welcome
+kind: announcement
+---
+
+Welcome to our parish.
+
+Please silence your phone.
+
+---
+
+The collection for the food pantry
+will take place after Mass.
+```
+
+The body uses a small Markdown dialect. A normal newline is an intentional line break. Leading and trailing blank lines around a box are ignored. The player should display body text literally, without interpreting it as HTML. Prefix a reserved line or a leading backslash with a backslash to display it literally.
+
+## Name and repeat sections
+
+Add a level-two heading such as `## Welcome` above the first slide of each section. The heading itself starts a slide. Omit the three-dash separator immediately before a heading. A section may span many slides. Use unique names with any wording. Names are navigation cues, displayed only if the theme or presenter chooses to show them.
+
+By default, sections play once in file order. Optional YAML such as `order: [Welcome, Response, Reading, Response]` can repeat whole sections locally. Match names exactly and include every section. A setup with no headings needs no order. [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) shows how one refrain can appear three times while each verse spans two slides.
+
+## Group variations
+
+Set the same optional `group` value on related files. Each has its own words, ID, title, cues, metadata and order. A group only affects browsing. There is no parent, preferred sibling or inheritance. Changing or removing one arrangement leaves every other one intact.
+
+For example, [the Keynote version](presentations/song/tanging-yaman/tanging-yaman-key-3adf690f.md) and [a PowerPoint version](presentations/song/tanging-yaman/tanging-yaman-2-pptx-f0b6b9ad.md) of Tanging Yaman both specify `group: tangingyaman`. Initial groups come from normalized titles and need human review. Assign a different group if two unrelated compositions share a title. Keep the same group across folders when useful.
+
+Use `aliases` and `tags` as lists of strings, and `language`, `use` and `theme` as optional text. Quote YAML strings that resemble dates, numbers or booleans. IDs use lowercase ASCII letters, digits, hyphens and underscores, starting with a letter or digit.
+
+## Add cues only when needed
+
+The header can supply common slide settings within this file.
+
+```yaml
+defaults:
+  heading: Parish announcements
+  transition: {effect: fade, durationMs: 350}
+```
+
+At the beginning of a slide, use one optional single-line comment. Its mapping replaces individual default fields. A null value clears a field. Keep presenter notes private during projection.
+
+```markdown
+<!-- slide {"notes": "Wait for the reader.", "heading": null} -->
+First text box
+<!-- box -->
+Second text box
+```
+
+Use `hidden: true` to skip a step in normal playback. Use a cue such as `<!-- slide {"type": "no-text"} -->` for an intentional blank. Other imported types include `card` and `visual`. The optional `section` cue retains an original visible label independently of the navigation name. Existing `customShows` refer to one-based slide positions after order expansion and before pagination. Check them when reordering slides.
+
+Media paths still point into the original archive identified by the [import catalog](library/catalog.json). Retain original decks for these assets. The [import guide](IMPORT.md) describes transition options, limitations and provenance.
+
+## Apply a theme and fit the screen
+
+Use one application theme across the library. Allow a service or presenter to select another theme for the session. A file's optional `theme` is a suggestion. The [example CSS](themes/classic.css) targets a sized `.screen` containing a `.slide` with optional `.heading`, `.section` and one `.box` per text box. Set the box text with its lines joined by newlines.
+
+Authored breaks are mandatory. After fonts load, measure each visible slide in the selected theme and viewport. [The pagination helper](tools/paginate.mjs) takes one compiled slide and a synchronous `fits(candidate)` function supplied by the player. It keeps a fitting slide together. For overflow it prefers a stanza break, then a line break. It preserves the logical slide number across parts. If a line cannot fit, or a complex layout would need splitting, it returns `needsReview` so the presenter can adjust the layout before projection. It never rewrites the source. Apply automatic advance only after the final part.
+
+## Search and rebuild
+
+Search source with `rg -i 'tanging yaman' presentations/`. The generated index maps normalized words to IDs. Intersect the results for multiple words and use the catalog to find each file. The index covers titles, aliases, tags, headings, uses, section names and body text, including hidden slides. It excludes presenter notes. The compiled decks still contain notes, so keep them on the presenter side.
+
+The original [import](IMPORT.md) is the migration record. To repeat the conversion in a separate empty directory, run `uv run tools/presentations.py seed --source presentations-next`. Seeding verifies each rendered sequence against the extracted JSON before writing. It refuses to overwrite a populated source tree. Routine edits require only the build command.

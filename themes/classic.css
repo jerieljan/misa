@@ -1,0 +1,32 @@
+/* Apply to a fixed-size presentation viewport. Size text relative to its height. */
+.screen {
+  container-type: size;
+  --paper: #081933;
+  --ink: #fff;
+  --accent: #ffdc92;
+  --body-size: 6cqh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+.slide {
+  display: grid;
+  box-sizing: border-box;
+  block-size: 100%;
+  padding: 5cqh 6cqw;
+  align-content: center;
+  gap: 3cqh;
+  text-align: center;
+}
+.slide .heading, .slide .section {
+  font-size: 3.5cqh;
+  color: var(--accent);
+}
+.slide[data-type="card"] .heading { font-size: 8cqh; }
+.slide .box {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--body-size);
+  font-weight: 600;
+  line-height: 1.2;
+}

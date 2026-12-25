@@ -1,0 +1,26 @@
+# Original PowerPoint decks, shows, templates and add-ins
+*.[pP][pP][tT]
+*.[pP][pP][tT][xXmM]
+*.[pP][pP][sS]
+*.[pP][pP][sS][xXmM]
+*.[pP][oO][tT]
+*.[pP][oO][tT][xXmM]
+*.[pP][pP][aA]
+*.[pP][pP][aA][mM]
+*.[sS][lL][dD][xXmM]
+
+# Keynote documents and themes, including package directories
+*.[kK][eE][yY]
+*.[kK][eE][yY]-[tT][eE][fF]
+*.[kK][tT][hH]
+
+# Rebuilt from the editable presentations and viewer source
+/dist/
+/Viewer.html
+
+# Local tools and OS metadata
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.DS_Store
