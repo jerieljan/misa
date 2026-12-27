@@ -31,7 +31,7 @@ A group is a browsing aid. Similar titles, similar words and a shared liturgical
 
 | Location | Role | Git |
 | --- | --- | --- |
-| Original PowerPoint and Keynote files | Local evidence for text, artwork, builds and slide order | Ignored |
+| `originals/` | Local PowerPoint and Keynote files for checking text, artwork, builds and slide order | Ignored |
 | [library/](library/) | First import, source snapshots, comparison groups and review reports | Tracked |
 | [presentations/](presentations/) | Authoritative, independently editable Markdown files | Tracked |
 | [tools/](tools/), [themes/](themes/) and [viewer/](viewer/) | Importers, compiler, pagination, styles and browser interface | Tracked |

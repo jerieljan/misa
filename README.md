@@ -1,5 +1,7 @@
 # Mass presentations
 
+This repository contains the slide viewer and the parish presentation library. Edit the viewer in [viewer/](viewer/) and the slides in [presentations/](presentations/), which stores the standardized `presentation/1` Markdown files.
+
 [Project foundations](FOUNDATIONS.md) · [Authoring guide](FORMAT.md) · [First import](IMPORT.md)
 
 Start with the foundations guide to learn how to keep variations independent, how the viewer handles slide breaks and what to check before retiring an original deck.
@@ -17,7 +19,7 @@ uv run tools/presentations.py build
 bun tools/build-viewer.mjs
 ```
 
-Edit the viewer in `viewer/`. The bundler replaces `Viewer.html` each time.
+The bundler replaces `Viewer.html` each time.
 
 [Browse editable presentations](dist/INDEX.md) · [Review migration issues](library/REVIEW.md) · [Compare song versions](library/VARIANTS.md)
 
@@ -25,7 +27,7 @@ Edit the Markdown files in `presentations/`. The browse page updates when you bu
 
 Git tracks the editable Markdown, viewer source, themes, tools and the [migration records](IMPORT.md) in `library/`. The generated `dist/` folder and `Viewer.html` stay local.
 
-Git ignores the original PowerPoint and Keynote files. Keep a separate backup while reviewing the migration. Git cannot restore those originals or their embedded media. A fresh clone can build the viewer without them.
+The local `originals/` folder holds the PowerPoint and Keynote files, including the source decks from the first import. Git ignores this folder. Keep a separate backup of these files and their embedded media. A fresh clone can build the viewer from the tracked files.
 
 ## Archive history
 
