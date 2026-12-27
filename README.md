@@ -1,10 +1,36 @@
 # Mass presentations
 
-This repository contains the slide viewer and the parish presentation library. Edit the viewer in [viewer/](viewer/) and the slides in [presentations/](presentations/), which stores the standardized `presentation/1` Markdown files.
+This repository contains the slide viewer and the parish presentation library. Edit the presenter in [live/](live/), the shared renderer and offline viewer in [viewer/](viewer/) and the slides in [presentations/](presentations/), which stores the standardized `presentation/1` Markdown files.
 
 [Project foundations](FOUNDATIONS.md) · [Authoring guide](FORMAT.md) · [First import](IMPORT.md)
 
 Start with the foundations guide to learn how to keep variations independent, how the viewer handles slide breaks and what to check before retiring an original deck.
+
+## Present from two computers
+
+Install Node.js 24 or newer, Bun and uv on the presenter computer. Run these commands from the project root on a trusted private network.
+
+```sh
+bun install
+bun run build
+bun run lan
+```
+
+1. Open [the presenter](http://127.0.0.1:5173/) on that computer. Leave the terminal running.
+2. On the projector computer, open the **Display** address printed in the terminal for your shared network. Click the black screen once for full screen. On a single computer, use **Open display** and move that window to the projector.
+3. Press **/** and type a title or a few words. Use ↑ and ↓ to choose a result and Enter to preview it. A number beside a title counts its versions. Choose a version below the title or click a thumbnail to check a verse.
+4. Press **F** to go live. Arrow keys and Space change the projected slide. **B** blacks out the display and returns the controls to preview. Press **F** to show the selection again.
+5. Opening another presentation, switching versions or changing themes keeps the last projected page on screen. Press **F** when ready. Open a service before a song to get a return button at the saved position.
+
+Anyone who can reach the LAN port can view the current slide. The full library, notes and controls are available only on the server computer. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
+
+## Run locally
+
+Use `bun run dev` after installing dependencies to get Vite hot reload for the interface. For a local production run, use `bun run build` followed by `bun run start`. Both use [port 5173](http://127.0.0.1:5173/) by default. Set `PORT` to choose another port. Restart after changing [server.ts](server.ts).
+
+All server modes compile Markdown on startup and watch for edits. A successful rebuild refreshes the library in preview mode and leaves the projected page unchanged. If a rebuild fails, the previous library stays available. Check the terminal for the file and error. Rebuild the offline copy separately before taking it to Mass.
+
+## Portable offline viewer
 
 Open [Viewer.html](Viewer.html) in a browser to search and present the library offline. The file embeds all decks and presenter notes. Keep it on the presenter's computer.
 

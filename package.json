@@ -1,0 +1,26 @@
+{
+  "name": "mass-slides",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.ts --dev",
+    "build": "tsc && vite build live --outDir ../dist/live --emptyOutDir",
+    "start": "node server.ts",
+    "lan": "node server.ts --lan"
+  },
+  "dependencies": {
+    "effect": "^4.2.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sirv": "^3.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

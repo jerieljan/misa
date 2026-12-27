@@ -1,0 +1,14 @@
+.screen{aspect-ratio:16/9;position:relative;overflow:hidden;isolation:isolate}
+#measure{position:fixed;left:-2000px;width:1600px;height:900px;visibility:hidden}
+.slide{grid-template-columns:minmax(0,1fr);align-content:safe center;overflow-wrap:anywhere}
+.slide>*{white-space:pre-wrap}
+.slide .minor{font-size:3.7cqh;color:var(--accent)}
+.slide .box{font-size:var(--body-size);line-height:1.26}
+.slide[data-type=card] .heading{font-size:10cqh}
+[data-theme=contrast] .screen{--paper:#000;--accent:white}
+[data-theme=dawn] .screen{--paper:#102844;--accent:#f6d69d;--ink:#fffbef;background:linear-gradient(#0b203b,#193f5d 62%,#43637b 100%);font-family:Georgia,"Times New Roman",serif}
+[data-theme=dawn] .slide .box{font-weight:400;font-size:6.85cqh}
+[data-theme=dawn] .slide[data-type=card] .heading{font-size:11.5cqh;color:#fff8e8;letter-spacing:-.035em}
+.scenery{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.emblem{width:17cqh;height:17cqh;justify-self:center}
+[data-theme=dawn] .slide[data-type=card]{padding-bottom:16cqh;gap:4cqh}

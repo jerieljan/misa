@@ -34,7 +34,7 @@ A group is a browsing aid. Similar titles, similar words and a shared liturgical
 | `originals/` | Local PowerPoint and Keynote files for checking text, artwork, builds and slide order | Ignored |
 | [library/](library/) | First import, source snapshots, comparison groups and review reports | Tracked |
 | [presentations/](presentations/) | Authoritative, independently editable Markdown files | Tracked |
-| [tools/](tools/), [themes/](themes/) and [viewer/](viewer/) | Importers, compiler, pagination, styles and browser interface | Tracked |
+| [tools/](tools/), [themes/](themes/), [viewer/](viewer/) and [live/](live/) | Importers, compiler, pagination, styles and browser interface | Tracked |
 | `dist/` | Current catalog, compiled decks, word index and browse page | Ignored |
 | `Viewer.html` | Portable copy of the viewer and all compiled presentations | Ignored |
 
@@ -58,7 +58,9 @@ Three numbers can describe different things during migration.
 
 The viewer measures a 16∶9 layout. [Pagination](tools/paginate.mjs) keeps a fitting slide intact and prefers stanza boundaries before individual lines. When splitting could separate parallel boxes or disrupt a visual layout, the viewer tries smaller text and displays a fit warning. Review these slides on the intended display. A fit check cannot establish that text is readable from the back of a church.
 
-The MVP advances manually and skips hidden slides during normal navigation. Paper (black on white) and Ink (white on black) use embedded Inter. Dawn, Classic and Contrast remain available. It preserves some transition and custom show data for future use. It does not reproduce original animations, embedded media, automatic timing or alternate show playback. A separate projector window and a playlist linking decks are still open design questions.
+Both viewers advance manually and skip hidden slides during normal navigation. Paper (black on white) and Ink (white on black) use embedded Inter. Dawn, Classic and Contrast remain available. The compiler preserves some transition and custom show data for future use. Neither viewer reproduces original animations, embedded media, automatic timing or alternate show playback. A playlist linking decks remains an open design question.
+
+The [server](server.ts) serves a React presenter and a read-only audience view. Both viewers share [page layout and rendering](viewer/render.mjs). The presenter measures each slide once per deck and theme, then sends the selected page with its fitted text size to the server. The audience subscribes to the current page through server-sent events. Searching, editing Markdown and previewing a different arrangement cannot replace that page. The server keeps no playback history on disk.
 
 ## Retiring the original decks
 
