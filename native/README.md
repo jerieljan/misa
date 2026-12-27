@@ -17,7 +17,7 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 | Action | Control |
 | --- | --- |
 | Search titles, filenames or text | / then type, ↑ ↓ to choose, Enter to preview, Esc to cancel |
-| Change versions or switch Advent and high contrast | Use the header controls or choose a source file in the library |
+| Change versions or switch themes | Use the header controls or choose a source file in the library |
 | Show the preview | F |
 | Hold the current output while browsing other slides | H |
 | Advance or go back | Space, arrows, Page Up or Page Down, section names or thumbnails |
@@ -26,11 +26,11 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 
 Navigation while live changes the audience window immediately. Opening a different deck, returning to a service or switching themes holds the current output until F. Hidden slides can be inspected but cannot go live. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 
-The renderer fits each authored slide to one 16:9 frame. Check small-text and omitted-media warnings before presenting. Imported graphics, videos and builds are not reproduced. Font availability affects layout. The Advent theme uses Georgia with Times New Roman, DejaVu Serif and Rune's default face as fallbacks.
+Paper is the default. Paper and Ink use the original Inter layout. Advent fits lyrics between the star and the hills. Contrast keeps the centered white-on-black layout. Use the arrows to move through parts of a split slide. Check small-text and omitted-media warnings before presenting. Imported graphics, videos and builds are not reproduced. Font availability affects layout. The Advent theme uses Georgia with Times New Roman, DejaVu Serif and Rune's default face as fallbacks.
 
 ## Drive Rune without opening windows
 
-Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. The default is the Keynote Mass deck.
+Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. The default is the Keynote Mass deck. Set `MISA_THEME` to `paper`, `ink`, `advent` or `contrast` to choose the initial theme.
 
 ```sh
 export MISA_DECK=mass-key-ab734e1a MISA_SLIDE=3
@@ -39,7 +39,7 @@ $app --scene live --snap ../dist/presenter.png --tree ../dist/presenter.json --s
 $app --window audience --scene live --size 1920x1080 --scale 1 --snap ../dist/audience.png
 $app --scene library --size 960x640 --snap ../dist/search.png
 $app rehearse inspect f next / 'type=All My Days' enter f next r f b
-$app rehearse f click=theme click=next f / click=blackout esc
+$app rehearse f click=ink click=next f / click=blackout esc
 $app rehearse f finish b > ../dist/service.jsonl
 $app rehearse audit > ../dist/audit.jsonl
 ```

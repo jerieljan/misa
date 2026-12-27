@@ -1,0 +1,106 @@
+// Rune owns the UI. The host handles browser permissions and the LAN session.
+const display = /^\/display\/?$/.test(location.pathname)
+const notice = document.querySelector('#notice')
+const status = document.querySelector('#status')
+let catalog, revision, receive
+let connection = 0
+let online = false
+let sending = false
+let queued
+
+async function library() {
+  const response = await fetch('/api/library')
+  if (response.status === 403) throw Error('Open the presenter on the server computer. Use /display on the projector.')
+  if (!response.ok) throw Error('Cannot load the presentation library.')
+  return { data: await response.text(), revision: Number(response.headers.get('X-Misa-Revision')) }
+}
+
+// Serialize writes so a slow request cannot overtake blackout. Coalesce rapid advances.
+async function send(frame) {
+  if (display || !online) return
+  queued = frame
+  if (sending) return
+  const session = connection
+  sending = true
+  try {
+    while (queued !== undefined && online) {
+      const body = queued
+      queued = undefined
+      const response = await fetch('/api/frame', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body,
+        signal: AbortSignal.timeout(5000),
+      })
+      if (session !== connection) break
+      if (!response.ok) throw Error('Frame rejected')
+    }
+  } catch {
+    if (session !== connection) return
+    queued = undefined
+    receive('hold', '')
+    status.textContent = 'Could not confirm output. Check the display and try again.'
+  } finally {
+    sending = false
+    if (online && queued !== undefined) void send(queued)
+  }
+}
+
+function connect() {
+  const events = new EventSource(display ? '/api/display' : '/api/presenter')
+  events.onmessage = ({ data }) => {
+    receive('frame', data)
+    if (!online) {
+      online = true
+      receive('online', 'true')
+    }
+  }
+  events.onerror = () => {
+    connection++
+    online = false
+    queued = undefined
+    receive('online', 'false')
+    if (!display) status.textContent = 'Disconnected. Displays hold their last slide.'
+  }
+  let refresh = 0
+  events.addEventListener('status', async event => {
+    const state = JSON.parse(event.data)
+    status.textContent = state.failed ? 'Library build failed. Using the previous library.' :
+      state.displays === 1 ? '1 display connected' : state.displays + ' displays connected'
+    if (state.revision !== revision) {
+      const request = ++refresh
+      try {
+        const next = await library()
+        if (request === refresh && next.revision >= state.revision && next.revision !== revision) {
+          receive('library', next.data)
+          revision = next.revision
+        }
+      } catch {
+        status.textContent = 'Library refresh failed. Reload the presenter to retry.'
+      }
+    }
+  })
+}
+
+async function start() {
+  if (!display) {
+    notice.textContent = 'Opening Misa…'
+    const initial = await library()
+    catalog = initial.data
+    revision = initial.revision
+  }
+  window.misa = {
+    display: () => display,
+    catalog: () => { const data = catalog; catalog = undefined; return data },
+    send,
+    openDisplay: () => window.open('/display', 'misa-display'),
+  }
+  const runtime = await import('/misa.js')
+  receive = runtime.receive
+  await runtime.default()
+  document.title = display ? 'Misa · Audience' : 'Misa'
+  notice.textContent = ''
+  connect()
+}
+start().catch(error => {
+  console.error(error)
+  if (!display) notice.textContent = 'Misa could not start. ' + error.message
+})

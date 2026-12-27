@@ -82,6 +82,7 @@ dependencies = [
  "rune-text",
  "serde_json",
  "unicode-normalization",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -185,6 +186,11 @@ dependencies = [
 
 [[package]]
 name = "rune-alloc"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be4894a3e5b090bd#5f44235e35c2e9abc55c1099be4894a3e5b090bd"
+
+[[package]]
+name = "rune-brotli"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be4894a3e5b090bd#5f44235e35c2e9abc55c1099be4894a3e5b090bd"
 
@@ -704,6 +710,7 @@ source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be48
 dependencies = [
  "libc",
  "procwatch",
+ "rune-brotli",
  "rune-core",
  "rune-deflate",
  "rune-font",

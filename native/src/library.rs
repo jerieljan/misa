@@ -1,4 +1,5 @@
 use serde_json::Value;
+#[cfg(not(target_arch = "wasm32"))]
 use std::{fs, path::Path};
 
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
@@ -23,7 +24,12 @@ pub struct Deck {
 }
 pub struct Page {
     pub terms: String,
-    pub layout: std::cell::OnceCell<(Vec<super::view::Line>, f32)>,
+    pub layouts: [std::cell::OnceCell<Vec<super::layout::Layout>>; 4],
+    pub boxes: Vec<String>,
+    pub chorus: bool,
+    pub card: bool,
+    pub song: bool,
+    pub song_title: String,
     pub number: usize,
     pub section: String,
     pub heading: String,
@@ -34,6 +40,7 @@ pub struct Page {
     pub media: bool,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn read(path: &Path) -> Value {
     let data = fs::read(path).unwrap_or_else(|e| {
         panic!(
@@ -107,11 +114,27 @@ fn cue(body: &str) -> String {
     String::new()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load(root: &Path) -> Vec<Deck> {
     let catalog = read(&root.join("catalog.json"));
+    parse(
+        catalog
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| {
+                let mut deck = read(&root.join(field(entry, "file")));
+                deck["source"] = entry["source"].clone();
+                deck
+            })
+            .collect(),
+    )
+}
+
+pub fn parse(values: Vec<Value>) -> Vec<Deck> {
     let mut decks = Vec::new();
-    for entry in catalog.as_array().unwrap() {
-        let deck = read(&root.join(field(entry, "file")));
+    for deck in values {
+        let entry = &deck;
         let mut terms = [
             &entry["title"],
             &entry["source"],
@@ -123,24 +146,23 @@ pub fn load(root: &Path) -> Vec<Deck> {
         .map(lines)
         .collect::<Vec<_>>()
         .join(" ");
-        let mut pages = Vec::new();
+        let mut pages: Vec<Page> = Vec::new();
+        let mut repeats = std::collections::HashMap::<String, usize>::new();
         for slide in deck["slides"].as_array().unwrap() {
-            let body = slide["boxes"]
+            let boxes = slide["boxes"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .map(lines)
-                .collect::<Vec<_>>()
-                .join("\n\n")
-                .trim()
-                .to_owned();
+                .collect::<Vec<_>>();
+            let body = boxes.join("\n\n").trim().to_owned();
             let section = ["sectionName", "section", "use"]
                 .iter()
                 .map(|k| field(slide, k))
                 .find(|v| !v.is_empty())
                 .unwrap_or_else(|| cue(&body));
             let heading = field(slide, "heading");
-            let footer = ["section", "use", "caption", "credit", "footer"]
+            let footer = ["section", "use", "credit", "caption", "footer"]
                 .iter()
                 .flat_map(|k| {
                     lines(&slide[k])
@@ -150,10 +172,49 @@ pub fn load(root: &Path) -> Vec<Deck> {
                 })
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
-                .join(" · ");
+                .join("\n");
             terms.push_str(&format!(" {heading} {body} {section} {footer}"));
+            let song = deck["kind"] == "song";
+            let card = slide["type"] == "card";
+            let label = ["section", "sectionName"]
+                .iter()
+                .map(|k| field(slide, k))
+                .find(|v| !v.is_empty())
+                .unwrap_or_default()
+                .to_lowercase();
+            let prefix = label
+                .split(|c: char| !c.is_alphanumeric())
+                .next()
+                .unwrap_or("");
+            let mut chorus = slide["chorus"] == true
+                || (song
+                    && matches!(
+                        prefix,
+                        "chorus" | "refrain" | "koro" | "korus" | "tugon" | "ref" | "cho"
+                    ));
+            if song
+                && matches!(prefix, "" | "part" | "section")
+                && slide["hidden"] != true
+                && boxes.len() == 1
+                && body.lines().filter(|l| !l.trim().is_empty()).count() >= 2
+            {
+                let first = *repeats.entry(body.clone()).or_insert(pages.len());
+                if pages.len() > first + 1 {
+                    pages[first].chorus = true;
+                    chorus = true;
+                }
+            }
             pages.push(Page {
-                layout: Default::default(),
+                layouts: Default::default(),
+                card,
+                chorus,
+                song,
+                song_title: if song && slide["heading"].is_null() && (card || !boxes.is_empty()) {
+                    field(entry, "title")
+                } else {
+                    String::new()
+                },
+                boxes,
                 terms: fold(&format!("{heading} {body} {section} {footer}")),
                 number: slide["slide"].as_u64().unwrap() as usize,
                 section,
@@ -162,7 +223,8 @@ pub fn load(root: &Path) -> Vec<Deck> {
                 footer,
                 notes: field(slide, "notes"),
                 hidden: slide["hidden"] == true,
-                media: slide["media"].as_array().is_some_and(|a| !a.is_empty()),
+                media: slide["omittedMedia"] == true
+                    || slide["media"].as_array().is_some_and(|a| !a.is_empty()),
             });
         }
         if !pages.is_empty() {

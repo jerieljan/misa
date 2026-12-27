@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misa</title>
+<style>
+  html,body{margin:0;background:#000;color:#f7f6f2;font:16px system-ui;overflow:hidden}
+  #notice{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:#10151d}
+  #notice:empty{display:none}
+  #status{position:fixed;bottom:0;right:0;z-index:5;pointer-events:none;background:#19212d;color:#ffd497;font-size:13px;border-radius:6px 0 0;padding:5px 12px}
+  #status:empty{display:none}
+</style>
+<body>
+<div id="notice" role="alert"></div>
+<div id="status" role="status"></div>
+<script type="module" src="/session.js"></script>
+</body>
+</html>

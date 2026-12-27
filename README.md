@@ -1,8 +1,8 @@
 # Misa
 
-[Misa, the native Rune presenter](native/README.md) runs the operator and audience windows on one computer. Use the browser setup below for two computers.
+Misa runs in a browser or as a [native desktop app](native/README.md). Both use Rune for the presenter and audience views. The browser version runs on one computer or across a local network.
 
-This repository contains the slide viewer and the parish presentation library. Edit the presenter in [live/](live/), the shared renderer and offline viewer in [viewer/](viewer/) and the slides in [presentations/](presentations/), which stores the standardized `presentation/1` Markdown files.
+Edit the shared Rune views in [native/src/view.rs](native/src/view.rs), the browser integration in [native/src/web.rs](native/src/web.rs) and [web/](web/), and the parish library in [presentations/](presentations/). The [original React presenter](live/) and [portable offline viewer](viewer/) remain available.
 
 [Project foundations](FOUNDATIONS.md) · [Authoring guide](FORMAT.md) · [First import](IMPORT.md)
 
@@ -10,7 +10,16 @@ Start with the foundations guide to learn how to keep variations independent, ho
 
 ## Present from two computers
 
-Install Node.js 24 or newer, Bun and uv on the presenter computer. Run these commands from the project root on a trusted private network.
+Install Node.js 24 or newer, Bun, uv and rustup on the presenter computer. The projector needs only a browser. From the project root, install the web build tools once. The wasm-bindgen CLI version must match [Cargo.lock](native/Cargo.lock).
+
+```sh
+cd native
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+cd ..
+```
+
+Build Misa and start the server on a trusted private network.
 
 ```sh
 bun install
@@ -19,16 +28,22 @@ bun run lan
 ```
 
 1. Open [the presenter](http://127.0.0.1:5173/) on that computer. Leave the terminal running.
-2. On the projector computer, open the **Display** address printed in the terminal for your shared network. Click the black screen once for full screen. On a single computer, use **Open display** and move that window to the projector.
-3. Press **/** and type a title or a few words. Use ↑ and ↓ to choose a result and Enter to preview it. A number beside a title counts its versions. Choose a version below the title or click a thumbnail to check a verse.
-4. Press **F** to go live. Arrow keys and Space change the projected slide. **B** blacks out the display and returns the controls to preview. Press **F** to show the selection again.
+2. On the projector computer, open the **Display** address printed in the terminal for your shared network. Double-click the display to toggle full screen. On a single computer, use **Open display** and move that window to the projector.
+3. Press **/** and type a title or a few words. Use ↑ and ↓ to choose a result and Enter to preview it. Choose a source file in the library for songs with multiple versions. Click a thumbnail or section to jump to it.
+4. Press **F** to go live. Arrow keys and Space change the projected slide. **H** holds the audience slide while you browse in preview. **B** blacks out the display and returns the controls to preview. Press **F** to show the selection again.
 5. Opening another presentation, switching versions or changing themes keeps the last projected page on screen. Press **F** when ready. Open a service before a song to get a return button at the saved position.
+
+Paper is the default. Ink reverses the colors and keeps the same line breaks. Both use Inter with bold refrains and a small song title at the bottom. Paper, Ink and Advent start ordinary song lyrics at 11.5% of the slide height and reduce them only as needed. Advent reserves space for the star and hills. Long single-box slides can continue across several parts. Advance through them with the arrow keys. Contrast retains centered white text on black.
 
 Anyone who can reach the LAN port can view the current slide. The full library, notes and controls are available only on the server computer. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
 
+The browser downloads the WebAssembly module, scripts and fonts from the presenter computer. No internet connection is needed during Mass. The first load transfers about 11 MB for the compressed WebAssembly module. Open the display before the service. [Rune’s experimental web target](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/WEB.md) can use WebGPU on localhost or trusted HTTPS. Expect CPU rendering on an ordinary HTTP network address. Check responsiveness on the actual projector computer.
+
+The presenter fetches the private library from the local server. Only the public slide content and theme travel to the audience. Source Serif 4 and Inter ship with the browser build for consistent text layout. Desktop Misa uses system serif fonts and runs independently of the web session.
+
 ## Run locally
 
-Use `bun run dev` after installing dependencies to get Vite hot reload for the interface. For a local production run, use `bun run build` followed by `bun run start`. Both use [port 5173](http://127.0.0.1:5173/) by default. Set `PORT` to choose another port. Restart after changing [server.ts](server.ts).
+Use `bun run dev` to build and start Rune locally. After the first build, `bun run start` starts the existing bundle. Restart with `bun run dev` after Rust or browser code changes. For the original React interface, use `bun run dev:react` with Vite hot reload or `bun run build:react` followed by `bun run start:react`. All use [port 5173](http://127.0.0.1:5173/) by default. Set `PORT` to choose another port. Restart after changing [server.ts](server.ts).
 
 All server modes compile Markdown on startup and watch for edits. A successful rebuild refreshes the library in preview mode and leaves the projected page unchanged. If a rebuild fails, the previous library stays available. Check the terminal for the file and error. Rebuild the offline copy separately before taking it to Mass.
 

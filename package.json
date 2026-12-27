@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server.ts --dev",
-    "build": "tsc && vite build live --outDir ../dist/live --emptyOutDir",
+    "dev": "bun run build && bun run start",
+    "dev:react": "node server.ts --dev",
+    "build": "tsc && node tools/build-web.mjs",
     "start": "node server.ts",
-    "lan": "node server.ts --lan"
+    "lan": "node server.ts --lan",
+    "build:react": "tsc && vite build live --outDir ../dist/live --emptyOutDir",
+    "start:react": "node server.ts --react"
   },
   "dependencies": {
     "effect": "^4.2.2",

@@ -1,25 +1,36 @@
 mod advent;
+mod layout;
+use layout::Theme;
+const FONTS: &[&[u8]] = &[include_bytes!("../../themes/inter-latin.woff2")];
+#[cfg(not(target_arch = "wasm32"))]
 mod agent;
 mod library;
 mod view;
+#[cfg(target_arch = "wasm32")]
+mod web;
 use library::Deck;
 use rune::{App, AppSpec, Key, KeyEvent, Pixels, SharedWindowSpec, Tx};
+#[cfg(not(target_arch = "wasm32"))]
 use std::{env, path::Path};
 
 #[derive(Clone, Copy, PartialEq)]
 struct Frame {
     deck: usize,
     page: usize,
-    advent: bool,
+    theme: Theme,
+    part: usize,
 }
+// A server snapshot remains independent of the searchable library, even after a rebuild.
+const REMOTE_DECK: usize = usize::MAX;
 struct State {
     decks: Vec<Deck>,
+    remote: Option<Deck>,
     sky: std::cell::OnceCell<Pixels>,
     selected: Frame,
     live: Option<Frame>,
     following: bool,
     positions: Vec<usize>,
-    service: Option<usize>,
+    service: Option<Frame>,
     search: Option<String>,
     input: rune::TextEdit,
     kind: &'static str,
@@ -29,25 +40,22 @@ struct State {
     cursor: usize,
 }
 impl State {
+    #[cfg(not(target_arch = "wasm32"))]
     fn new() -> Self {
         let root = env::var_os("MISA_LIBRARY")
             .map(Into::into)
             .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist"));
         let decks = library::load(&root);
-        let id = env::var("MISA_DECK").unwrap_or_else(|_| {
+        let mut state = Self::from_decks(decks);
+        let decks = &state.decks;
+        let deck = if let Ok(id) = env::var("MISA_DECK") {
             decks
                 .iter()
-                .find(|d| d.id == "mass-key-ab734e1a")
-                .or_else(|| decks.first())
-                .expect("The library contains no slides")
-                .id
-                .clone()
-        });
-        let deck = decks
-            .iter()
-            .position(|d| d.id == id)
-            .expect("Unknown MISA_DECK");
-        let positions = decks.iter().map(Deck::first).collect::<Vec<_>>();
+                .position(|d| d.id == id)
+                .expect("Unknown MISA_DECK")
+        } else {
+            state.selected.deck
+        };
         let page = if let Ok(n) = env::var("MISA_SLIDE") {
             let number = n
                 .parse::<usize>()
@@ -58,15 +66,31 @@ impl State {
                 .position(|p| p.number == number)
                 .expect("Unknown slide")
         } else {
-            positions[deck]
+            state.positions[deck]
         };
+        if let Ok(name) = env::var("MISA_THEME") {
+            state.selected.theme = Theme::parse(&name).expect("Unknown MISA_THEME")
+        }
+        state.selected.deck = deck;
+        state.selected.page = page;
+        state
+    }
+    fn from_decks(decks: Vec<Deck>) -> Self {
+        let deck = decks
+            .iter()
+            .position(|d| d.id == "mass-key-ab734e1a")
+            .unwrap_or(0);
+        let positions = decks.iter().map(Deck::first).collect::<Vec<_>>();
+        let page = positions.get(deck).copied().unwrap_or(0);
         let selected = Frame {
             deck,
             page,
-            advent: true,
+            theme: Theme::Paper,
+            part: 0,
         };
         Self {
             decks,
+            remote: None,
             sky: Default::default(),
             selected,
             live: None,
@@ -76,10 +100,17 @@ impl State {
             search: None,
             input: rune::TextEdit::new(""),
             kind: "",
-            audience_open: true,
+            audience_open: !cfg!(target_arch = "wasm32"),
             strip_offset: 0,
             results: vec![],
             cursor: 0,
+        }
+    }
+    fn frame_deck(&self, f: Frame) -> &Deck {
+        if f.deck == REMOTE_DECK {
+            self.remote.as_ref().unwrap()
+        } else {
+            &self.decks[f.deck]
         }
     }
     fn deck(&self) -> &Deck {
@@ -87,10 +118,11 @@ impl State {
     }
     fn open(&mut self, d: usize, page: usize) {
         if self.deck().kind == "service" {
-            self.service = Some(self.selected.deck)
+            self.service = Some(self.selected)
         }
         self.positions[self.selected.deck] = self.selected.page;
         self.strip_offset = 0;
+        self.selected.part = 0;
         self.selected.deck = d;
         self.selected.page = page;
         self.following = false;
@@ -98,7 +130,12 @@ impl State {
     }
     fn publish(&mut self) {
         if self.audience_open && !self.deck().pages[self.selected.page].hidden {
-            self.live = Some(self.selected);
+            #[cfg(target_arch = "wasm32")]
+            web::publish(self);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.live = Some(self.selected);
+            }
             self.following = true;
         }
     }
@@ -106,10 +143,30 @@ impl State {
         self.following = false
     }
     fn blackout(&mut self) {
-        self.live = None;
+        #[cfg(target_arch = "wasm32")]
+        if self.audience_open {
+            web::send("null")
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.live = None;
+        }
         self.following = false
     }
+    fn theme(&mut self, theme: Theme) {
+        if self.selected.theme != theme {
+            self.hold();
+            if !self.selected.theme.plain() || !theme.plain() {
+                self.selected.part = 0;
+            }
+            self.selected.theme = theme;
+        }
+    }
     fn go(&mut self, i: usize) {
+        self.move_to(i, 0)
+    }
+    fn move_to(&mut self, i: usize, part: usize) {
+        self.selected.part = part;
         self.strip_offset = 0;
         self.selected.page = i;
         if self.deck().pages[i].hidden {
@@ -119,9 +176,27 @@ impl State {
             self.publish()
         }
     }
+    fn adjacent(&self, delta: isize) -> Option<(usize, usize)> {
+        let f = self.selected;
+        let d = self.deck();
+        if let Some(part) = f.part.checked_add_signed(delta)
+            && part < layout::pages(&d.pages[f.page], f.theme).len()
+        {
+            return Some((f.page, part));
+        }
+        let i = d.adjacent(f.page, delta)?;
+        Some((
+            i,
+            if delta < 0 {
+                layout::pages(&d.pages[i], f.theme).len() - 1
+            } else {
+                0
+            },
+        ))
+    }
     fn step(&mut self, delta: isize) {
-        if let Some(i) = self.deck().adjacent(self.selected.page, delta) {
-            self.go(i)
+        if let Some((i, part)) = self.adjacent(delta) {
+            self.move_to(i, part)
         }
     }
     fn search(&mut self, q: String) {
@@ -172,10 +247,15 @@ impl State {
         self.search = Some(q)
     }
     fn resume(&mut self) {
-        if let Some(i) = self.service
+        if let Some(saved) = self.service
             && self.deck().kind != "service"
         {
-            self.open(i, self.positions[i])
+            self.open(saved.deck, saved.page);
+            if self.selected.theme == saved.theme
+                || (self.selected.theme.plain() && saved.theme.plain())
+            {
+                self.selected.part = saved.part
+            }
         }
     }
 }
@@ -242,8 +322,14 @@ fn audience_window() -> SharedWindowSpec<State> {
             rune::CloseResponse::Close
         })
 }
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    web::run()
+}
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     let spec = AppSpec {
+        fonts: FONTS,
         min_size: Some((960., 640.)),
 
         scenes: &[

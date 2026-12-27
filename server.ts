@@ -74,7 +74,7 @@ const serve = dev
         server: { middlewareMode: true, hmr: { server }, fs: { allow: [process.cwd()] } },
       })
     ).middlewares
-  : sirv('dist/live', { single: true })
+  : sirv(process.argv.includes('--react') ? 'dist/live' : 'dist/web', { single: true, gzip: true })
 
 server.on('request', async (req, res) => {
   const path = req.url?.split('?')[0]
@@ -86,7 +86,7 @@ server.on('request', async (req, res) => {
     ['127.0.0.1', 'localhost'].includes(req.headers.host?.split(':')[0] || '')
   if (!display && !local) return res.writeHead(403).end()
   if (path === '/api/library')
-    return res.writeHead(200, { 'Content-Type': 'application/json' }).end(catalog)
+    return res.writeHead(200, { 'Content-Type': 'application/json', 'X-Misa-Revision': revision }).end(catalog)
   if (display || path === '/api/presenter') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
     clients.set(res, display)

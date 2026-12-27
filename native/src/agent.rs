@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 fn describe(s: &State, f: Frame) -> Value {
     let deck = &s.decks[f.deck];
     let p = &deck.pages[f.page];
-    json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"theme":if f.advent{"advent"}else{"contrast"}})
+    json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"theme":f.theme.id(),"part":f.part+1})
 }
 
 pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
@@ -26,7 +26,7 @@ pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
             "audit" => {
                 for deck in &rt.state.decks {
                     for p in &deck.pages {
-                        let (size, lines) = view::fit(p);
+                        let (size, lines) = view::fit(p, rt.state.selected.theme);
                         println!(
                             "{}",
                             json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"media":p.media,"lines":lines,"bodyPx":size,"small":size<40.})
@@ -44,17 +44,12 @@ pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
                 rt.frame(1. / 60.);
             }
             "finish" => {
-                while rt
-                    .state
-                    .deck()
-                    .adjacent(rt.state.selected.page, 1)
-                    .is_some()
-                {
-                    let before = rt.state.selected.page;
+                while rt.state.adjacent(1).is_some() {
+                    let before = rt.state.selected;
                     rt.key(KeyEvent::from(Key::Right));
                     rt.frame(1. / 60.);
                     assert!(
-                        rt.state.selected.page > before,
+                        rt.state.selected != before,
                         "Cannot advance while search is open"
                     );
                     report(&rt.state, "next");

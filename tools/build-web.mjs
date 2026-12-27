@@ -1,0 +1,37 @@
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const cwd = fileURLToPath(new URL('../native/', import.meta.url))
+const run = (cmd, args) => execFileSync(cmd, args, { cwd, stdio: 'inherit' })
+const lock = readFileSync(new URL('../native/Cargo.lock', import.meta.url), 'utf8')
+const version = lock.match(/name = "wasm-bindgen"\nversion = "([^"]+)"/)[1]
+try {
+  if (execFileSync('wasm-bindgen', ['--version'], { cwd, encoding: 'utf8' }).trim() !== 'wasm-bindgen ' + version)
+    throw Error()
+} catch {
+  throw Error('Run cargo install wasm-bindgen-cli --locked --version ' + version + ' from native/')
+}
+run('cargo', ['build', '--release', '--locked', '--target', 'wasm32-unknown-unknown'])
+const out = new URL('../dist/web/', import.meta.url)
+rmSync(out, { recursive: true, force: true })
+mkdirSync(out, { recursive: true })
+run('wasm-bindgen', ['--target', 'web', '--no-typescript', '--out-dir', fileURLToPath(out),
+  'target/wasm32-unknown-unknown/release/misa.wasm'])
+cpSync(new URL('../web/', import.meta.url), out, { recursive: true })
+
+// Use the complete Inter faces that match Rune's embedded first-frame subsets.
+const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked',
+  '--filter-platform', 'wasm32-unknown-unknown'], { cwd, encoding: 'utf8', maxBuffer: 16 << 20 }))
+const rune = metadata.packages.find(pkg => pkg.name === 'rune')
+for (const face of ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf']) {
+  cpSync(join(dirname(rune.manifest_path), 'assets/web', face), new URL(face, out))
+}
+for (const file of ['SourceSerif4.ttf', 'SourceSerif4-OFL.txt', 'Inter-LICENSE.txt']) {
+  cpSync(new URL('../themes/' + file, import.meta.url), new URL(file, out))
+}
+for (const name of ['misa_bg.wasm', 'misa.js', 'SourceSerif4.ttf']) {
+  writeFileSync(new URL(name + '.gz', out), gzipSync(readFileSync(new URL(name, out))))
+}
