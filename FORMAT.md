@@ -1,5 +1,7 @@
 # Presentation format v1
 
+See [Project foundations](FOUNDATIONS.md) for the design decisions behind this format. The local browse page and JSON indexes become available after the first [build](README.md).
+
 [Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Mass](presentations/service/mass-key-ab734e1a.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-pptx-e879b05d.md)
 
 Edit Markdown in `presentations/`. Each file contains one complete text presentation. Songs, prayers, announcements and whole services follow the same rules. The file's identity comes from its `id`, so moving or renaming it does not break references. Keep the ID when revising a presentation. Give each new variation a new ID.
@@ -38,7 +40,7 @@ By default, sections play once in file order. Optional YAML such as `order: [Wel
 
 ## Group variations
 
-Set the same optional `group` value on related files. Each has its own words, ID, title, cues, metadata and order. A group only affects browsing. There is no parent, preferred sibling or inheritance. Changing or removing one arrangement leaves every other one intact.
+Within a `kind`, set the same optional `group` value on related files. Each has its own words, ID, title, cues, metadata and order. A group only affects browsing. There is no parent, preferred sibling or inheritance. Changing or removing one arrangement leaves every other one intact.
 
 For example, [the Keynote version](presentations/song/tanging-yaman/tanging-yaman-key-3adf690f.md) and [a PowerPoint version](presentations/song/tanging-yaman/tanging-yaman-2-pptx-f0b6b9ad.md) of Tanging Yaman both specify `group: tangingyaman`. Initial groups come from normalized titles and need human review. Assign a different group if two unrelated compositions share a title. Keep the same group across folders when useful.
 
@@ -69,12 +71,12 @@ Media paths still point into the original archive identified by the [import cata
 
 ## Apply a theme and fit the screen
 
-Use one application theme across the library. Allow a service or presenter to select another theme for the session. A file's optional `theme` is a suggestion. The [example CSS](themes/classic.css) targets a sized `.screen` containing a `.slide` with optional `.heading`, `.section` and one `.box` per text box. Set the box text with its lines joined by newlines.
+The viewer applies the selected theme across the library. The compiler retains an optional `theme` suggestion for other clients. The current viewer uses the toolbar selection. The [example CSS](themes/classic.css) targets a sized `.screen` containing a `.slide` with optional `.heading`, `.section` and one `.box` per text box. Set the box text with its lines joined by newlines.
 
-Authored breaks are mandatory. After fonts load, measure each visible slide in the selected theme and viewport. [The pagination helper](tools/paginate.mjs) takes one compiled slide and a synchronous `fits(candidate)` function supplied by the player. It keeps a fitting slide together. For overflow it prefers a stanza break, then a line break. It preserves the logical slide number across parts. If a line cannot fit, or a complex layout would need splitting, it returns `needsReview` so the presenter can adjust the layout before projection. It never rewrites the source. Apply automatic advance only after the final part.
+Authored breaks are mandatory. After fonts load, measure each visible slide in the selected theme and viewport. [The pagination helper](tools/paginate.mjs) takes one compiled slide and a synchronous `fits(candidate)` function supplied by the player. It keeps a fitting slide together. For overflow it prefers a stanza break, then a line break. It preserves the logical slide number across parts. If a line cannot fit, or a complex layout would need splitting, it returns `needsReview` so the presenter can adjust the layout before projection. It never rewrites the source. The current viewer advances manually. If a future player supports automatic advance, apply it only after the final part.
 
 ## Search and rebuild
 
 Search source with `rg -i 'tanging yaman' presentations/`. The generated index maps normalized words to IDs. Intersect the results for multiple words and use the catalog to find each file. The index covers titles, aliases, tags, headings, uses, section names and body text, including hidden slides. It excludes presenter notes. The compiled decks still contain notes, so keep them on the presenter side.
 
-The original [import](IMPORT.md) is the migration record. To repeat the conversion in a separate empty directory, run `uv run tools/presentations.py seed --source presentations-next`. Seeding verifies each rendered sequence against the extracted JSON before writing. It refuses to overwrite a populated source tree. Routine edits require only the build command.
+The original [import](IMPORT.md) is the migration record. To repeat the conversion in a separate empty directory, run `uv run tools/presentations.py seed --source presentations-next`. Seeding compares the expanded text boxes and slide cues with the imported JSON before writing. It does not check visual appearance. It refuses to overwrite a populated source tree. Routine edits require only the build command.

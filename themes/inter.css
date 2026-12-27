@@ -1,0 +1,63 @@
+@font-face {
+  font-family: "Inter";
+  src: url(inter-latin.woff2) format("woff2");
+  font-weight: 100 900;
+}
+
+[data-theme=paper] .screen {
+  --paper: linear-gradient(165deg, white 32%, #ededed);
+  --ink: black;
+}
+[data-theme=ink] .screen {
+  --paper: linear-gradient(165deg, #141414, black 72%);
+  --ink: white;
+}
+:is([data-theme=paper], [data-theme=ink]) .screen {
+  --accent: var(--ink);
+  font-family: Inter, system-ui, sans-serif;
+  /* Fix optical size so thumbnails and projection wrap alike. */
+  font-variation-settings: "opsz" 32;
+  letter-spacing: -.02em;
+}
+:is([data-theme=paper], [data-theme=ink]) .slide:not(.dense) {
+  display: flex;
+  flex-direction: column;
+  padding: 6cqh 5.5cqw;
+  gap: 2cqh;
+  text-align: left;
+  line-height: 1.1;
+}
+:is([data-theme=paper], [data-theme=ink]) .slide > * {
+  flex: none;
+  letter-spacing: -.02em;
+}
+:is([data-theme=paper], [data-theme=ink]) .slide:not(.dense) .box {
+  font-size: var(--lyric-size, 8.5cqh);
+  font-weight: 400;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+:is([data-theme=paper], [data-theme=ink]) .slide.chorus .box {
+  font-weight: 700;
+}
+:is([data-theme=paper], [data-theme=ink]) .slide:not(.dense) .heading {
+  order: 1;
+  margin-top: auto;
+  text-transform: uppercase;
+  font-size: 3.8cqh;
+  font-weight: 300;
+  letter-spacing: -.04em;
+}
+:is([data-theme=paper], [data-theme=ink]) .slide[data-type=card]:not(.dense) {
+  justify-content: safe flex-end;
+  text-align: right;
+  padding-bottom: 18cqh;
+}
+:is([data-theme=paper], [data-theme=ink]) .slide[data-type=card]:not(.dense) .heading {
+  order: 0;
+  margin-top: 0;
+  font-size: 11.5cqh;
+  font-weight: 250;
+  line-height: 1;
+  text-wrap: balance;
+}

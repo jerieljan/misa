@@ -30,7 +30,23 @@ const decks=JSON.parse($('data').textContent)
 const fold = s=>s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const kinds={song:'Songs',service:'Services',prayer:'Prayers',event:'Events',template:'Templates',uncertain:'Unclassified'}
 for(const k of new Set(decks.map(d=>d.kind).sort())) $('kind').add(new Option(kinds[k]||k,k))
+// Some imports repeat the refrain verbatim without naming any sections.
+function markChoruses(slides){
+  const first=new Map()
+  for(const s of slides){
+    const label=s.section||s.sectionName
+    if(label){
+      s.chorus=/^(chorus|refrain|koro|korus|tugon)\b/i.test(label.trim())
+    }else if(!s.hidden && s.boxes.length===1 && s.boxes[0].filter(l=>l.trim()).length>=2){
+      const key=s.boxes[0].join('\n').trim()
+      const earlier=first.get(key)
+      if(!earlier)first.set(key,s)
+      else if(s.slide>earlier.slide+1)earlier.chorus=s.chorus=true
+    }
+  }
+}
 for(const d of decks){
+  if(d.kind==='song')markChoruses(d.slides)
   d.key=d.kind+'-'+(d.group||d.id)
   d.terms=fold([d.title,d.source,d.use,...d.aliases||[],...d.tags||[],...d.slides.flatMap(s=>[s.heading,s.sectionName,s.use,...s.boxes.flat()])].join(' '))
 }
@@ -101,13 +117,24 @@ const emblem='<svg class="emblem" aria-hidden="true" viewBox="0 0 120 120" strok
   '<path stroke-width="3" d="M60 33V89M43 51H77"/></svg>'
 function paint(screen,s){
   const slide=el('div',null,'slide')
+  if(s.lyricSize)slide.style.setProperty("--lyric-size",s.lyricSize+"cqh")
+  if(s.chorus)slide.classList.add('chorus')
   if(s.boxes.length>10)slide.classList.add('dense')
   slide.dataset.type=s.type||'text'
   if(document.body.dataset.theme==='dawn'){
     slide.innerHTML=scenery+(s.type==='card'?emblem:'')
   }
-  if(s.heading)slide.append(el('div',s.heading,'heading'))
-  for(const box of s.boxes)slide.append(el('div',box.join('\n'),'box'))
+  const heading=s.heading??(deck.kind==='song'&&(s.boxes.length||s.type==='card')&&
+    ['paper','ink'].includes(document.body.dataset.theme)?deck.title:null)
+  if(heading)slide.append(el('div',heading,'heading'))
+  for(const box of s.boxes){
+    const body=el('div',null,'box')
+    if(s.lyricSize){
+      // Balance wrapped words independently within each authored line.
+      for(const line of box)body.append(el('div',line||'\u00a0'))
+    }else body.textContent=box.join('\n')
+    slide.append(body)
+  }
   const labels=[s.section,s.use,s.credit,...s.caption||[],...s.footer||[]].filter(Boolean)
   if(labels.length)slide.append(el('div',labels.join('\n'),'minor'))
   screen.replaceChildren(slide)
@@ -118,9 +145,35 @@ function fits(s){
   const slide=paint($('measure'),s)
   return slide.scrollHeight<=slide.clientHeight+1 && slide.scrollWidth<=slide.clientWidth+1
 }
+function fitLyrics(s){
+  // Use the same size for verses and refrains. Only shrink dense slides.
+  const target=115 // tenths of a percent of slide height
+  const slide=paint($('measure'),{...s,lyricSize:target/10})
+  if(slide.scrollHeight<=slide.clientHeight && slide.scrollWidth<=slide.clientWidth){
+    return {...s,lyricSize:target/10}
+  }
+  let low=s.boxes.length>1?30:50
+  let high=target-1
+  while(low<high){
+    const mid=Math.ceil((low+high)/2)
+    slide.style.setProperty("--lyric-size",mid/10+"cqh")
+    if(slide.scrollHeight<=slide.clientHeight && slide.scrollWidth<=slide.clientWidth)low=mid
+    else high=mid-1
+  }
+  return {...s,lyricSize:low/10}
+}
+function pagesForSlide(s){
+  if(!['paper','ink'].includes(document.body.dataset.theme) || deck.kind!=='song' ||
+    !s.boxes.length || s.boxes.length>10 || s.type==='card' || s.media?.length){
+    return paginate(s,fits)
+  }
+  const fitted=fitLyrics(s)
+  if(fits(fitted))return [fitted]
+  return paginate(fitted,fits).map(page=>page.needsReview?page:fitLyrics(page))
+}
 function layout(target,anchor,saved){
   document.body.dataset.theme=$('theme').value
-  pages=deck.slides.flatMap(s=>paginate(s,fits))
+  pages=deck.slides.flatMap(pagesForSlide)
   const strip=$('strip')
   strip.replaceChildren()
   for(const [i,s] of pages.entries()){
@@ -229,4 +282,7 @@ document.addEventListener('keydown',e=>{
   e.preventDefault()
 })
 search()
-openDeck(decks.find(d=>d.id==='all-my-days-pptx-25bfef66')||decks[0])
+// Measure with the embedded font before splitting slides into pages.
+document.fonts.load('400 76px Inter').catch(()=>{}).finally(()=>{
+  if(!deck)openDeck(decks.find(d=>d.id==='all-my-days-pptx-25bfef66')||decks[0])
+})

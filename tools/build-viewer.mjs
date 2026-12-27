@@ -8,8 +8,11 @@ for (const entry of catalog) {
   deck.source = imported.get(deck.id) || entry.source
   decks.push(deck)
 }
+const font = await readFile(new URL('../themes/inter-latin.woff2', import.meta.url))
+const inter = (await read('themes/inter.css')).replace('inter-latin.woff2', 'data:font/woff2;base64,' + font.toString('base64'))
 const bundle = {
-  css: await read('themes/classic.css') + '\n' + await read('viewer/style.css'),
+  css: [await read('themes/classic.css'), await read('viewer/style.css'), inter,
+    '/* ' + await read('themes/Inter-LICENSE.txt') + ' */'].join('\n'),
   js: (await read('tools/paginate.mjs')).replace('export function paginate','function paginate') + '\n' + await read('viewer/app.js'),
   data: JSON.stringify(decks).replaceAll('<','\\u003c')
 }
