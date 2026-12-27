@@ -2,7 +2,7 @@
   "lockfileVersion": 1,
   "workspaces": {
     "": {
-      "name": "mass-slides",
+      "name": "misa",
       "dependencies": {
         "effect": "^4.2.2",
         "lucide-react": "^1.96.0",

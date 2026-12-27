@@ -1,4 +1,6 @@
-# Mass presentations
+# Misa
+
+[Misa, the native Rune presenter](native/README.md) runs the operator and audience windows on one computer. Use the browser setup below for two computers.
 
 This repository contains the slide viewer and the parish presentation library. Edit the presenter in [live/](live/), the shared renderer and offline viewer in [viewer/](viewer/) and the slides in [presentations/](presentations/), which stores the standardized `presentation/1` Markdown files.
 

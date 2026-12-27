@@ -328,7 +328,7 @@ function Presenter({ library, frame, online, displays, warning }: Props) {
       <aside className={browse ? 'browse' : ''}>
         <header>
           <Church size={23} />
-          <strong>Mass slides</strong>
+          <strong>Misa</strong>
           <button className="mobile" aria-label="Close library" onClick={() => setBrowse(false)}>
             <X />
           </button>

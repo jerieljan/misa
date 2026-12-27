@@ -1,0 +1,10 @@
+[package]
+name = "misa"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "5f44235e35c2e9abc55c1099be4894a3e5b090bd" }
+serde_json = "1"
+rune-text = { git = "https://github.com/anomalyco/rune", rev = "5f44235e35c2e9abc55c1099be4894a3e5b090bd" }
+unicode-normalization = "0.1"

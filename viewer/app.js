@@ -72,7 +72,7 @@ function openDeck(d){
   document.body.classList.remove('browse')
   $('title').textContent=d.title
   $('title').title=d.title
-  document.title=d.title+' · Mass slides'
+  document.title=d.title+' · Misa'
   const group=decks.filter(x=>x.key===d.key)
   $('version').replaceChildren()
   if(group.length>1){

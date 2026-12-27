@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import App from './App'
 
-if (location.pathname.startsWith('/display')) document.title = 'Audience display'
+if (location.pathname.startsWith('/display')) document.title = 'Misa · Audience'
 const root = createRoot(document.getElementById('root')!)
 document.fonts
   .load('400 76px Inter')
