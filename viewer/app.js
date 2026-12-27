@@ -34,10 +34,10 @@ for(const k of new Set(decks.map(d=>d.kind).sort())) $('kind').add(new Option(ki
 function markChoruses(slides){
   const first=new Map()
   for(const s of slides){
-    const label=s.section||s.sectionName
-    if(label){
-      s.chorus=/^(chorus|refrain|koro|korus|tugon)\b/i.test(label.trim())
-    }else if(!s.hidden && s.boxes.length===1 && s.boxes[0].filter(l=>l.trim()).length>=2){
+    const label=(s.section||s.sectionName||'').trim()
+    if(/^(chorus|refrain|koro|korus|tugon|ref\.?|cho\.?)\b/i.test(label)){
+      s.chorus=true
+    }else if((!label || /^(part|section)\b/i.test(label)) && !s.hidden && s.boxes.length===1 && s.boxes[0].filter(l=>l.trim()).length>=2){
       const key=s.boxes[0].join('\n').trim()
       const earlier=first.get(key)
       if(!earlier)first.set(key,s)
