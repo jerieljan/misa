@@ -49,7 +49,7 @@ impl Transition {
 }
 
 struct Outgoing {
-    frame: Frame,
+    frame: Option<Frame>,
     remote: Option<Deck>,
     effect: Transition,
     started: std::cell::OnceCell<i64>,
@@ -57,6 +57,13 @@ struct Outgoing {
 
 // A server snapshot remains independent of the searchable library, even after a rebuild.
 const REMOTE_DECK: usize = usize::MAX;
+#[derive(Clone, Copy, PartialEq)]
+enum Playback {
+    Preview,
+    Live,
+    Locked,
+}
+
 struct State {
     decks: Vec<Deck>,
     remote: Option<Deck>,
@@ -66,7 +73,7 @@ struct State {
     transition: Transition,
     preview_outgoing: Option<Outgoing>,
     live_outgoing: Option<Outgoing>,
-    following: bool,
+    playback: Playback,
     positions: Vec<usize>,
     service: Option<Frame>,
     search: Option<String>,
@@ -135,7 +142,7 @@ impl State {
             transition: Transition::None,
             preview_outgoing: None,
             live_outgoing: None,
-            following: false,
+            playback: Playback::Preview,
             positions,
             service: None,
             search: None,
@@ -162,7 +169,7 @@ impl State {
             return;
         }
         self.preview_outgoing = (self.transition != Transition::None).then(|| Outgoing {
-            frame: self.selected,
+            frame: Some(self.selected),
             remote: None,
             effect: self.transition,
             started: Default::default(),
@@ -170,6 +177,9 @@ impl State {
         self.selected = frame;
     }
     fn open(&mut self, d: usize, page: usize) {
+        self.open_at(d, page, 0)
+    }
+    fn open_at(&mut self, d: usize, page: usize, part: usize) {
         if self.deck().kind == "service" {
             self.service = Some(self.selected)
         }
@@ -178,24 +188,36 @@ impl State {
         self.select(Frame {
             deck: d,
             page,
-            part: 0,
+            part,
             ..self.selected
         });
-        self.following = false;
         self.search = None;
+        self.follow_or_pause();
     }
-    fn show(&mut self, frame: Frame, remote: Option<Deck>, effect: Transition) {
-        self.live_outgoing = self
-            .live
-            .filter(|&old| effect != Transition::None && (old != frame || remote.is_some()))
-            .map(|old| Outgoing {
-                frame: old,
-                remote: self.remote.take(),
-                effect,
-                started: Default::default(),
-            });
+    fn show(&mut self, frame: Option<Frame>, remote: Option<Deck>, effect: Transition) {
+        self.live_outgoing = (effect != Transition::None
+            && (self.live != frame || remote.is_some()))
+        .then(|| Outgoing {
+            frame: self.live,
+            remote: self.remote.take(),
+            effect,
+            started: Default::default(),
+        });
         self.remote = remote;
-        self.live = Some(frame);
+        self.live = frame;
+    }
+    fn play(&mut self, tx: &mut Tx) {
+        if self.deck().pages[self.selected.page].hidden {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.audience_open {
+            tx.open_shared_window(audience_window());
+            self.audience_open = true;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = tx;
+        self.publish();
     }
     fn publish(&mut self) {
         if self.audience_open && !self.deck().pages[self.selected.page].hidden {
@@ -203,29 +225,43 @@ impl State {
             web::publish(self);
             #[cfg(not(target_arch = "wasm32"))]
             {
-                self.show(self.selected, None, self.transition);
+                self.show(Some(self.selected), None, self.transition);
             }
-            self.following = true;
+            if self.playback == Playback::Preview {
+                self.playback = Playback::Live;
+            }
         }
     }
-    fn hold(&mut self) {
-        self.following = false
+    fn pause(&mut self) {
+        if self.playback == Playback::Live {
+            self.playback = Playback::Preview;
+        }
+    }
+    fn follow_or_pause(&mut self) {
+        if self.playback == Playback::Locked {
+            self.publish();
+        } else {
+            self.pause();
+        }
     }
     fn blackout(&mut self) {
         #[cfg(target_arch = "wasm32")]
         if self.audience_open {
-            web::send("null")
+            web::blackout(self.transition)
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            self.live = None;
-            self.live_outgoing = None;
+            let effect = if self.audience_open {
+                self.transition
+            } else {
+                Transition::None
+            };
+            self.show(None, None, effect);
         }
-        self.following = false
+        self.playback = Playback::Preview;
     }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {
-            self.hold();
             let part = if self.selected.theme.plain() && theme.plain() {
                 self.selected.part
             } else {
@@ -236,6 +272,7 @@ impl State {
                 part,
                 ..self.selected
             });
+            self.follow_or_pause();
         }
     }
     fn go(&mut self, i: usize) {
@@ -249,9 +286,8 @@ impl State {
         });
         self.strip_offset = 0;
         if self.deck().pages[i].hidden {
-            self.following = false
-        }
-        if self.following {
+            self.pause();
+        } else if self.playback != Playback::Preview {
             self.publish()
         }
     }
@@ -329,12 +365,14 @@ impl State {
         if let Some(saved) = self.service
             && self.deck().kind != "service"
         {
-            self.open(saved.deck, saved.page);
-            if self.selected.theme == saved.theme
+            let part = if self.selected.theme == saved.theme
                 || (self.selected.theme.plain() && saved.theme.plain())
             {
-                self.selected.part = saved.part
-            }
+                saved.part
+            } else {
+                0
+            };
+            self.open_at(saved.deck, saved.page, part);
         }
     }
 }
@@ -364,9 +402,9 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                     s.search(String::new());
                     tx.focus_when_shown("query", false)
                 }
-                "f" => s.publish(),
+                "f" => s.play(tx),
                 "b" => s.blackout(),
-                "h" => s.hold(),
+                "h" => s.pause(),
                 " " if matches!(
                     tx.focused(),
                     Some("find" | "theme" | "transition" | "version" | "resume")

@@ -16,15 +16,16 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 
 | Action | Control |
 | --- | --- |
-| Search titles, filenames or text | / then type, ↑ ↓ to choose, Enter to preview, Esc to cancel |
+| Search titles, filenames or text | / then type, ↑ ↓ to choose, Enter to open, Esc to cancel |
 | Change versions or switch themes | Use the header controls or choose a source file in the library |
-| Show the preview | F |
-| Hold the current output while browsing other slides | H |
+| Show the preview | Play or F |
+| Keep presenting across song, version and theme changes | Lock while live. Unlock to restore automatic pauses. |
+| Hold the current output while browsing other slides | Pause or H while unlocked |
 | Advance or go back | Space, arrows, Page Up or Page Down, section names or thumbnails |
 | Return to a saved service after a song | R |
-| Cut to black and return to preview | B or Black screen. While typing in search, use the button. |
+| Return to black and preview | Stop or B. This also clears the lock. While typing in search, use the button. |
 
-Navigation while live changes the audience window immediately. Opening a different deck, returning to a service or switching themes holds the current output until F. Hidden slides can be inspected but cannot go live. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
+The selected transition applies to slide changes, Play from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes pauses the output until you press F. With **Lock** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While locked, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 
 Paper is the default. Paper and Ink use the original Inter layout. Advent fits lyrics between the star and the hills. Contrast keeps the centered white-on-black layout. Use the arrows to move through parts of a split slide. Check small-text and omitted-media warnings before presenting. Imported graphics, videos and builds are not reproduced. Font availability affects layout. The Advent theme uses Georgia with Times New Roman, DejaVu Serif and Rune's default face as fallbacks.
 
@@ -39,7 +40,7 @@ $app --scene live --snap ../dist/presenter.png --tree ../dist/presenter.json --s
 $app --window audience --scene live --size 1920x1080 --scale 1 --snap ../dist/audience.png
 $app --scene library --size 960x640 --snap ../dist/search.png
 $app rehearse inspect f next / 'type=All My Days' enter f next r f b
-$app rehearse f click=ink click=next f / click=blackout esc
+$app rehearse f click=lock / 'type=All My Days' enter next r click=unlock click=pause click=stop
 $app rehearse f finish b > ../dist/service.jsonl
 $app rehearse audit > ../dist/audit.jsonl
 ```

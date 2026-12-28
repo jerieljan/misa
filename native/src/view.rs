@@ -1,5 +1,5 @@
 use super::{
-    Frame, State, Transition,
+    Frame, Playback, State, Transition,
     layout::{Theme, pages},
 };
 use rune::{
@@ -233,21 +233,22 @@ fn preview(s: &State, cx: &Cx<State>, width: f32) -> El {
     projection(
         s,
         cx,
-        s.selected,
+        Some(s.selected),
         width,
         "preview",
         s.preview_outgoing.as_ref(),
     )
+    .expect("Preview always has a slide")
 }
 
 fn projection(
     s: &State,
     cx: &Cx<State>,
-    f: Frame,
+    f: Option<Frame>,
     width: f32,
     slot: &'static str,
     outgoing: Option<&super::Outgoing>,
-) -> El {
+) -> Option<El> {
     // Only the slide effect should animate these layers, even on button-driven commits.
     let surface = || {
         col()
@@ -256,7 +257,7 @@ fn projection(
             .instant_changes()
             .transition(rune::Transition::none())
     };
-    let still = || surface().child(slide(s, f, width, slot));
+    let still = || f.map(|frame| surface().child(slide(s, frame, width, slot)));
     let Some(old) = outgoing else {
         return still();
     };
@@ -274,39 +275,30 @@ fn projection(
     cx.wake_at_unix(now + 10);
     let progress = elapsed as f32 / duration as f32;
     let eased = progress * progress * (3. - 2. * progress);
-    let previous = old
-        .remote
-        .as_ref()
-        .unwrap_or_else(|| s.frame_deck(old.frame));
-    let from = &previous.pages[old.frame.page];
-    let to = &s.frame_deck(f).pages[f.page];
-    let moving = old.effect == Transition::MagicMove;
-    let outgoing = draw_slide(
-        s,
-        from,
-        old.frame,
-        width,
-        &format!("{slot}-previous"),
-        moving.then(|| Move {
-            other: &pages(to, f.theme)[f.part].lines,
-            other_alignment: alignment(to, f.theme),
-            amount: eased,
-            drift: -48.,
-        }),
-    );
-    let incoming = draw_slide(
-        s,
-        to,
-        f,
-        width,
-        slot,
-        moving.then(|| Move {
-            other: &pages(from, old.frame.theme)[old.frame.part].lines,
-            other_alignment: alignment(from, old.frame.theme),
-            amount: 1. - eased,
-            drift: 48.,
-        }),
-    );
+    // A missing frame is an opaque black layer with no matching lines for Magic Move.
+    let from = old.frame.map(|frame| {
+        let deck = old.remote.as_ref().unwrap_or_else(|| s.frame_deck(frame));
+        (frame, &deck.pages[frame.page])
+    });
+    let to = f.map(|frame| (frame, &s.frame_deck(frame).pages[frame.page]));
+    let layer = |current: Option<(Frame, &super::library::Page)>,
+                 other: Option<(Frame, &super::library::Page)>,
+                 key: &str,
+                 amount,
+                 drift| {
+        let Some((frame, page)) = current else {
+            return el().size(width, width * 9. / 16.).fill(Color::BLACK);
+        };
+        let movement = (old.effect == Transition::MagicMove).then(|| Move {
+            other: other.map_or(&[][..], |(f, p)| &pages(p, f.theme)[f.part].lines),
+            other_alignment: other.map_or(0., |(f, p)| alignment(p, f.theme)),
+            amount,
+            drift,
+        });
+        draw_slide(s, page, frame, width, key, movement)
+    };
+    let outgoing = layer(from, to, &format!("{slot}-previous"), eased, -48.);
+    let incoming = layer(to, from, slot, 1. - eased, 48.);
     let incoming = if old.effect == Transition::Wipe {
         // Sweep a soft edge entirely past both ends of the slide.
         let feather = 0.30;
@@ -324,9 +316,11 @@ fn projection(
     } else {
         incoming.opacity(eased)
     };
-    surface()
-        .child(outgoing.key(format!("{slot}-outgoing")))
-        .child(incoming.key(format!("{slot}-incoming")).absolute(0., 0.))
+    Some(
+        surface()
+            .child(outgoing.key(format!("{slot}-outgoing")))
+            .child(incoming.key(format!("{slot}-incoming")).absolute(0., 0.)),
+    )
 }
 
 pub fn audience(s: &State, cx: &mut Cx<State>) -> El {
@@ -337,15 +331,15 @@ pub fn audience(s: &State, cx: &mut Cx<State>) -> El {
         .center()
         .fill(Color::BLACK)
         .on_double_press(|_: &mut State, tx: &mut Tx| tx.toggle_full_screen());
-    if let Some(f) = s.live {
-        root = root.child(projection(
-            s,
-            cx,
-            f,
-            w.min(h * 16. / 9.),
-            "output",
-            s.live_outgoing.as_ref(),
-        ))
+    if let Some(output) = projection(
+        s,
+        cx,
+        s.live,
+        w.min(h * 16. / 9.),
+        "output",
+        s.live_outgoing.as_ref(),
+    ) {
+        root = root.child(output);
     }
     root
 }
@@ -379,10 +373,20 @@ const HOLD_ICON: Icon = Icon {
     view: 24.,
     body: r#"<path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>"#,
 };
-const BLACKOUT_ICON: Icon = Icon {
-    name: "blackout",
+const STOP_ICON: Icon = Icon {
+    name: "stop",
     view: 24.,
-    body: r#"<path d="M3 3l18 18M9 4h11a1 1 0 0 1 1 1v10M3 8v8a1 1 0 0 0 1 1h13M8 21h8m-4-4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
+    body: r#"<rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/>"#,
+};
+const LOCK_ICON: Icon = Icon {
+    name: "lock",
+    view: 24.,
+    body: r#"<path d="M7 10V7a5 5 0 0 1 10 0v3M4 10h16v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>"#,
+};
+const UNLOCK_ICON: Icon = Icon {
+    name: "unlock",
+    view: 24.,
+    body: r#"<path d="M7 10V7a5 5 0 0 1 10 0M4 10h16v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>"#,
 };
 const DISPLAY_ICON: Icon = Icon {
     name: "audience-display",
@@ -723,27 +727,101 @@ fn library_preview(s: &State, cx: &Cx<State>, deck: usize, page: usize, width: f
             ));
         }
     }
-    if let Some(f) = s.live {
-        detail = detail
-            .child(label("●  Audience", 16., LIVE))
-            .child(projection(
-                s,
-                cx,
-                f,
-                width * 0.52,
-                "library-monitor",
-                s.live_outgoing.as_ref(),
-            ));
+    if let Some(output) = projection(
+        s,
+        cx,
+        s.live,
+        width * 0.52,
+        "library-monitor",
+        s.live_outgoing.as_ref(),
+    ) {
+        detail = detail.child(label("●  Audience", 16., LIVE)).child(output);
     }
     detail
 }
 
-fn presentation_controls(s: &State, compact: bool) -> El {
+fn playback_label(s: &State) -> El {
+    let (name, color) = match s.playback {
+        _ if s.deck().pages[s.selected.page].hidden => ("Hidden slide", GOLD),
+        Playback::Locked => ("●  Locked live", LIVE),
+        Playback::Live => ("●  Live", LIVE),
+        Playback::Preview if s.live.is_some() => ("Paused", GOLD),
+        Playback::Preview => ("Preview", MUTED),
+    };
+    row().w(114.).center().child(label(name, 15., color))
+}
+
+fn playback_controls(s: &State) -> El {
+    let hidden = s.deck().pages[s.selected.page].hidden;
+    let inactive = |symbol: &'static Icon| {
+        el().size(36., 36.)
+            .center()
+            .child(icon(symbol, 19.).color(c(0x586678)))
+    };
+    let lock = match s.playback {
+        Playback::Locked => icon_control("unlock", "Unlock", &UNLOCK_ICON)
+            .fill(c(0x206450))
+            .on_press(move |s: &mut State, _: &mut Tx| {
+                s.playback = if hidden {
+                    Playback::Preview
+                } else {
+                    Playback::Live
+                };
+            }),
+        Playback::Live => icon_control("lock", "Lock", &LOCK_ICON)
+            .help("Keep selections live when switching presentations or themes")
+            .on_press(|s: &mut State, _: &mut Tx| s.playback = Playback::Locked),
+        Playback::Preview => inactive(&LOCK_ICON),
+    };
+    let transport = match s.playback {
+        Playback::Live => icon_control("pause", "Pause", &HOLD_ICON)
+            .on_press(|s: &mut State, _: &mut Tx| s.pause()),
+        Playback::Locked => inactive(&HOLD_ICON),
+        Playback::Preview if !hidden && s.search.is_none() => {
+            icon_control("play", "Play", &PLAY_ICON)
+                .fill(c(0x206450))
+                .on_press(State::play)
+        }
+        Playback::Preview => inactive(&PLAY_ICON),
+    };
+    let stop = if s.live.is_some() || s.playback != Playback::Preview {
+        icon_control("stop", "Stop", &STOP_ICON)
+            .fill(c(0x78383d))
+            .help("Stop and return to black")
+            .on_press(|s: &mut State, _: &mut Tx| s.blackout())
+    } else {
+        inactive(&STOP_ICON)
+    };
+    row()
+        .key("playback")
+        .role("group")
+        .label("Playback")
+        .items_center()
+        .padding(4.)
+        .gap(3.)
+        .radius(11.)
+        .fill(c(INK))
+        .border(1., c(GOLD))
+        .child(playback_label(s))
+        .child(lock)
+        .child(transport)
+        .child(stop)
+}
+
+fn pickers(s: &State, compact: bool) -> El {
+    row()
+        .items_center()
+        .gap(if compact { 6. } else { 10. })
+        .child(theme_picker(s.selected.theme))
+        .child(transition_picker(s.transition, compact))
+}
+
+fn presentation_controls(s: &State, compact: bool, separate_pickers: bool) -> El {
     let mut actions = row().items_center().gap(if compact { 6. } else { 10. });
     if s.search.is_none() {
-        actions = actions
-            .child(theme_picker(s.selected.theme))
-            .child(transition_picker(s.transition, compact));
+        if !separate_pickers {
+            actions = actions.child(pickers(s, compact));
+        }
         if !s.audience_open && cfg!(target_arch = "wasm32") {
             actions = actions.child(label("Disconnected", 14., LIVE));
         } else if !s.audience_open {
@@ -755,25 +833,11 @@ fn presentation_controls(s: &State, compact: bool) -> El {
                     },
                 ),
             );
-        } else if s.deck().pages[s.selected.page].hidden {
-            actions = actions.child(label("Hidden", 14., GOLD));
-        } else if s.following {
-            actions = actions.child(
-                icon_control("hold", "Hold output", &HOLD_ICON)
-                    .on_press(|s: &mut State, _: &mut Tx| s.hold()),
-            );
-        } else {
-            actions = actions.child(
-                icon_control("publish", "Go live", &PLAY_ICON)
-                    .fill(c(0x206450))
-                    .on_press(|s: &mut State, _: &mut Tx| s.publish()),
-            );
         }
     }
-    let actions = actions.child(
-        icon_control("blackout", "Black screen", &BLACKOUT_ICON)
-            .on_press(|s: &mut State, _: &mut Tx| s.blackout()),
-    );
+    if s.audience_open || !cfg!(target_arch = "wasm32") {
+        actions = actions.child(playback_controls(s));
+    }
     #[cfg(target_arch = "wasm32")]
     let actions = actions.child(
         icon_control("open-display", "Open display", &DISPLAY_ICON)
@@ -846,7 +910,7 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
         .w_full()
         .h_full()
         .fill(c(INK))
-        .child(bar.child(presentation_controls(s, false)));
+        .child(bar.child(presentation_controls(s, false, false)));
     if browsing {
         return root.child(library(s, cx, w, h - 66.));
     }
@@ -919,17 +983,7 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
             col()
                 .w(sw)
                 .gap(10.)
-                .child(
-                    row()
-                        .items_center()
-                        .gap(12.)
-                        .child(label(
-                            if s.following { "●  Live" } else { "Preview" },
-                            17.,
-                            if s.following { LIVE } else { WHITE },
-                        ))
-                        .child(label(&p.section, 14., GOLD).truncate()),
-                )
+                .child(label(&p.section, 14., GOLD).truncate())
                 .child(preview(s, cx, sw))
                 .child(paging(s, sw)),
         ),
@@ -1017,28 +1071,27 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
             17.,
             if s.live.is_some() { LIVE } else { WHITE },
         ));
-    rail = if let Some(l) = s.live {
-        rail.child(projection(
-            s,
-            cx,
-            l,
-            right,
-            "monitor",
-            s.live_outgoing.as_ref(),
-        ))
-        .child(
-            label(
-                format!(
-                    "{}  ·  {}",
-                    s.frame_deck(l).title,
-                    s.frame_deck(l).pages[l.page].number
-                ),
-                14.,
-                MUTED,
+    rail = if let Some(output) =
+        projection(s, cx, s.live, right, "monitor", s.live_outgoing.as_ref())
+    {
+        let rail = rail.child(output);
+        if let Some(l) = s.live {
+            rail.child(
+                label(
+                    format!(
+                        "{}  ·  {}",
+                        s.frame_deck(l).title,
+                        s.frame_deck(l).pages[l.page].number
+                    ),
+                    14.,
+                    MUTED,
+                )
+                .key("monitor-caption")
+                .truncate(),
             )
-            .key("monitor-caption")
-            .truncate(),
-        )
+        } else {
+            rail
+        }
     } else {
         rail.child(
             col()
@@ -1133,8 +1186,14 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             .child(label("✦ Misa", 17., GOLD))
             .child(presentation_title(s, 16.))
     };
-    let actions = presentation_controls(s, true);
-    let single_row = w >= 570.;
+    let separate_pickers = w < 480.;
+    let header = if separate_pickers && !browsing {
+        header.child(pickers(s, true))
+    } else {
+        header
+    };
+    let actions = presentation_controls(s, true, separate_pickers);
+    let single_row = w >= 690.;
     let header = if single_row {
         col().child(header.child(actions))
     } else {
@@ -1211,11 +1270,6 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             col()
                 .w(width)
                 .gap(8.)
-                .child(label(
-                    if s.following { "●  Live" } else { "Preview" },
-                    14.,
-                    if s.following { LIVE } else { MUTED },
-                ))
                 .child(preview(s, cx, width))
                 .child(paging(s, width)),
         ),

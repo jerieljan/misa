@@ -115,9 +115,13 @@ server.on('request', async (req, res) => {
       if (body.length > 256000) return res.writeHead(413).end()
     }
     const value = JSON.parse(body)
-    if (value !== null && (!Array.isArray(value.page.boxes) || value.page.hidden || value.page.notes))
-      return res.writeHead(400).end()
-    frame = JSON.stringify(value)
+    if (value?.black === true && typeof value.transition === 'string') {
+      frame = JSON.stringify({ black: true, transition: value.transition })
+    } else {
+      if (value !== null && (!Array.isArray(value.page.boxes) || value.page.hidden || value.page.notes))
+        return res.writeHead(400).end()
+      frame = JSON.stringify(value)
+    }
     for (const client of clients.keys()) client.write(`data: ${frame}\n\n`)
     res.writeHead(204).end()
   } catch {

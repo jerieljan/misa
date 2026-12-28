@@ -1,5 +1,5 @@
 // One Rune runtime per browser page. Only the presenter receives the private library.
-use super::{App, AppSpec, Deck, Frame, State, Transition, key, library, view};
+use super::{App, AppSpec, Deck, Frame, Playback, State, Transition, key, library, view};
 use serde_json::{Value, json};
 use std::cell::OnceCell;
 use wasm_bindgen::prelude::*;
@@ -11,7 +11,7 @@ extern "C" {
     #[wasm_bindgen(js_namespace = misa)]
     fn catalog() -> String;
     #[wasm_bindgen(js_namespace = misa)]
-    pub fn send(frame: &str);
+    fn send(frame: &str);
     #[wasm_bindgen(js_namespace = misa, js_name = openDisplay)]
     pub fn open_display();
 }
@@ -76,6 +76,10 @@ pub fn publish(s: &State) {
     send(&public.to_string());
 }
 
+pub fn blackout(effect: Transition) {
+    send(&json!({"black": true, "transition": effect.name()}).to_string());
+}
+
 #[wasm_bindgen]
 pub fn receive(event: &str, data: String) {
     let event = event.to_owned();
@@ -85,10 +89,9 @@ pub fn receive(event: &str, data: String) {
                 let Ok(mut v) = serde_json::from_str::<Value>(&data) else {
                     return;
                 };
-                if v.is_null() {
-                    s.live_outgoing = None;
-                    s.remote = None;
-                    s.live = None;
+                let effect = Transition::parse(v["transition"].as_str().unwrap_or_default());
+                if v.is_null() || v["black"] == true {
+                    s.show(None, None, effect);
                     return;
                 }
                 let page = v["page"].take();
@@ -99,17 +102,16 @@ pub fn receive(event: &str, data: String) {
                     return;
                 };
                 v["slides"] = json!([page]);
-                let effect = Transition::parse(v["transition"].as_str().unwrap_or_default());
                 let Some(deck) = library::parse(vec![v]).pop() else {
                     return;
                 };
                 s.show(
-                    Frame {
+                    Some(Frame {
                         deck: super::REMOTE_DECK,
                         page: 0,
                         theme,
                         part: 0,
-                    },
+                    }),
                     Some(deck),
                     effect,
                 );
@@ -144,10 +146,10 @@ pub fn receive(event: &str, data: String) {
             "online" => {
                 s.audience_open = data == "true";
                 if !s.audience_open {
-                    s.hold()
+                    s.playback = Playback::Preview
                 }
             }
-            "hold" => s.hold(),
+            "hold" => s.playback = Playback::Preview,
             _ => {}
         })
     });

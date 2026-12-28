@@ -58,7 +58,8 @@ export default function App() {
   useEffect(() => {
     const events = new EventSource(display ? '/api/display' : '/api/presenter')
     events.onmessage = (e) => {
-      setFrame(JSON.parse(e.data))
+      const next = JSON.parse(e.data)
+      setFrame(next?.black ? null : next)
       setOnline(true)
     }
     events.onerror = () => {

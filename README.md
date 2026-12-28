@@ -29,11 +29,12 @@ bun run lan
 
 1. Open [the presenter](http://127.0.0.1:5173/) on that computer. Leave the terminal running.
 2. On the projector computer, open the **Display** address printed in the terminal for your shared network. Double-click the display to toggle full screen. On a single computer, use **Open display** and move that window to the projector.
-3. Press **/** and type a title or a few words. Use ↑ and ↓ to choose a result and Enter to preview it. Choose a source file in the library for songs with multiple versions. Click a thumbnail or section to jump to it.
-4. Press **F** to go live. Arrow keys and Space change the projected slide. **H** holds the audience slide while you browse in preview. **B** blacks out the display and returns the controls to preview. Press **F** to show the selection again.
-5. Opening another presentation, switching versions or changing themes keeps the last projected page on screen. Press **F** when ready. Open a service before a song to get a return button at the saved position.
+3. Press **/** and type a title or a few words. Use ↑ and ↓ to choose a result and Enter to open it. Choose a source file in the library for songs with multiple versions. Click a thumbnail or section to jump to it.
+4. Choose **Play** (**F**) to go live. Arrow keys and Space change the projected slide. **Pause** (**H**) keeps the current slide on screen while you browse. **Stop** (**B**) returns to black and clears the lock.
+5. By default, opening another presentation, switching versions, changing themes or returning to a service pauses the output. Choose **Play** when ready. Open a service before a song to save your place.
+6. For immediate switches, choose **Lock** while live. Clicking a Library result or pressing Enter now sends it to the audience. Hovering and moving through results with the arrow keys stay private. Hidden slides also stay private. Choose **Unlock** to keep presenting with the default behavior.
 
-Use the transition menu beside the theme picker to change how the audience sees the next slide. **None** switches instantly and is the default. **Crossfade** blends slides together. **Gradient wipe** reveals the new slide from top to bottom with a soft edge. **Magic Move** moves and resizes matching lines while fading other text in and out. Blackout takes effect immediately.
+Use the transition menu beside the theme picker to change how the audience sees the next slide. **None** switches instantly and is the default. **Crossfade** blends slides together. **Gradient wipe** reveals the new slide from top to bottom with a soft edge. **Magic Move** moves and resizes matching lines while fading other text in and out. The selected transition also applies when you press **Play** from black or **Stop** to return to black.
 
 Paper is the default. Ink reverses the colors and keeps the same line breaks. Both use Inter with bold refrains and a small song title at the bottom. Paper, Ink and Advent start ordinary song lyrics at 11.5% of the slide height and reduce them only as needed. Advent reserves space for the star and hills. Long single-box slides can continue across several parts. Advance through them with the arrow keys. Contrast retains centered white text on black.
 
