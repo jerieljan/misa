@@ -44,11 +44,11 @@ Choose **Ink** for the original service designs or **Contrast** for white text o
 
 ### Presentation settings
 
-Use the transition menu beside the theme picker to change how the audience sees the next slide. **None** switches instantly and is the default. **Crossfade** blends slides together. **Gradient wipe** reveals the new slide from top to bottom with a soft edge. **Magic Move** moves and resizes matching lines while fading other text in and out. Only **Magic Move** moves a song title from its title card to the verse. Readability adjustments still animate with any transition enabled. The selected transition also applies when you press **Start** from black or **Stop** to return to black.
+Use the transition menu beside the theme picker to change how the audience sees the next slide. **Gradient wipe** is the default and reveals the new slide from top to bottom with a soft edge. **None** switches instantly. **Crossfade** blends slides together. **Magic Move** moves and resizes matching lines while fading other text in and out. Only **Magic Move** moves a song title from its title card to the verse. Readability adjustments still animate with any transition enabled. The selected transition also applies when you press **Start** from black or **Stop** to return to black.
 
 Choose **Aa** next to the theme to set readability. Start with **Small TV**, **Large TV**, **Projector** (default) or **Large venue**. Adjust the preferred and maximum line counts, text size and minimum size. Misa saves the settings on this device. For mixed screens, choose settings that work on the hardest screen to read. Changing settings follows the same Freeze and Follow rules as switching themes.
 
-Choose a theme in the presenter. Paper and Ink share line breaks and use Inter with bold refrains. Advent and Contrast center the words in Source Serif 4.
+The presenter starts with the **Ink** theme. Paper and Ink share line breaks and use Inter with bold refrains. Advent and Contrast center the words in Source Serif 4.
 
 | Theme | Suggested use | Text layout |
 | --- | --- | --- |

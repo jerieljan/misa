@@ -180,7 +180,7 @@ impl State {
         let selected = Frame {
             deck,
             page,
-            theme: Theme::Paper,
+            theme: Theme::Ink,
             profile: Profile::load(),
             part: 0,
         };
@@ -193,7 +193,7 @@ impl State {
             settings_open: false,
             save_failed: false,
             live: None,
-            transition: Transition::None,
+            transition: Transition::Wipe,
             preview_outgoing: None,
             live_outgoing: None,
             playback: Playback::Preview,
