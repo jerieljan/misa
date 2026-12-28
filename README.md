@@ -33,13 +33,15 @@ bun run lan
 4. Press **F** to go live. Arrow keys and Space change the projected slide. **H** holds the audience slide while you browse in preview. **B** blacks out the display and returns the controls to preview. Press **F** to show the selection again.
 5. Opening another presentation, switching versions or changing themes keeps the last projected page on screen. Press **F** when ready. Open a service before a song to get a return button at the saved position.
 
+Use the transition menu beside the theme picker to change how the audience sees the next slide. **None** switches instantly and is the default. **Crossfade** blends slides together. **Gradient wipe** reveals the new slide from top to bottom with a soft edge. **Magic Move** moves and resizes matching lines while fading other text in and out. Blackout takes effect immediately.
+
 Paper is the default. Ink reverses the colors and keeps the same line breaks. Both use Inter with bold refrains and a small song title at the bottom. Paper, Ink and Advent start ordinary song lyrics at 11.5% of the slide height and reduce them only as needed. Advent reserves space for the star and hills. Long single-box slides can continue across several parts. Advance through them with the arrow keys. Contrast retains centered white text on black.
 
 Anyone who can reach the LAN port can view the current slide. The full library, notes and controls are available only on the server computer. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
 
 The browser downloads the WebAssembly module, scripts and fonts from the presenter computer. No internet connection is needed during Mass. The first load transfers about 11 MB for the compressed WebAssembly module. Open the display before the service. [Rune’s experimental web target](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/WEB.md) can use WebGPU on localhost or trusted HTTPS. Expect CPU rendering on an ordinary HTTP network address. Check responsiveness on the actual projector computer.
 
-The presenter fetches the private library from the local server. Only the public slide content and theme travel to the audience. Source Serif 4 and Inter ship with the browser build for consistent text layout. Desktop Misa uses system serif fonts and runs independently of the web session.
+The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. Source Serif 4 and Inter ship with the browser build for consistent text layout. Desktop Misa uses system serif fonts and runs independently of the web session.
 
 ## Run locally
 

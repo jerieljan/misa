@@ -1,5 +1,5 @@
 use super::{
-    Frame, State,
+    Frame, State, Transition,
     layout::{Theme, pages},
 };
 use rune::{
@@ -88,6 +88,34 @@ fn theme_picker(current: Theme) -> El {
             });
         })
 }
+fn transition_picker(current: Transition, compact: bool) -> El {
+    let name = format!("Slide transition: {}", current.name());
+    let mut picker = control_frame("transition", &name)
+        .has_popup(HasPopup::Menu)
+        .help(name)
+        .press_on_return()
+        .gap(6.)
+        .px(9.)
+        .child(icon(&TRANSITION_ICON, 18.).color(c(WHITE)));
+    if !compact {
+        picker = picker
+            .child(label(current.name(), 14., WHITE))
+            .child(icon(&CHEVRON_DOWN, 14.).color(c(MUTED)));
+    }
+    picker.on_press(move |_: &mut State, tx: &mut Tx| {
+        let menu = PopupMenu::new()
+            .items(Transition::ALL.map(|effect| {
+                PopupItem::new(effect.name(), effect.name()).checked(effect == current)
+            }))
+            .style(menu_style());
+        tx.popup_menu(menu, "transition", |s: &mut State, picked, _| {
+            if let Some(name) = picked {
+                s.transition = Transition::parse(name);
+            }
+        });
+    })
+}
+
 fn position(f: Frame, d: &super::Deck) -> String {
     let p = &d.pages[f.page];
     let count = pages(p, f.theme).len();
@@ -98,7 +126,35 @@ fn position(f: Frame, d: &super::Deck) -> String {
     }
 }
 fn slide(s: &State, f: Frame, w: f32, slot: &str) -> El {
-    let p = &s.frame_deck(f).pages[f.page];
+    let page = &s.frame_deck(f).pages[f.page];
+    draw_slide(s, page, f, w, slot, None)
+}
+
+struct Move<'a> {
+    other: &'a [super::layout::Line],
+    other_alignment: f32,
+    amount: f32,
+    drift: f32,
+}
+
+fn alignment(page: &super::library::Page, theme: Theme) -> f32 {
+    if !theme.plain() || page.boxes.len() > 10 {
+        0.5
+    } else if page.card {
+        1.
+    } else {
+        0.
+    }
+}
+
+fn draw_slide(
+    s: &State,
+    p: &super::library::Page,
+    f: Frame,
+    w: f32,
+    slot: &str,
+    movement: Option<Move<'_>>,
+) -> El {
     let t = f.theme;
     let scale = w / 1600.;
     let h = 900. * scale;
@@ -120,7 +176,32 @@ fn slide(s: &State, f: Frame, w: f32, slot: &str) -> El {
         ),
         Theme::Contrast => root.fill(Color::BLACK),
     };
-    for (i, line) in pages(p, t)[f.part].lines.iter().enumerate() {
+    let lines = &pages(p, t)[f.part].lines;
+    let align = alignment(p, t);
+    for (i, line) in lines.iter().enumerate() {
+        let mut y = line.y;
+        let mut size = line.size;
+        let mut offset = 0.;
+        if let Some(motion) = &movement {
+            // Pair repeated lyrics in reading order so each occurrence moves independently.
+            let occurrence = lines[..i].iter().filter(|l| l.value == line.value).count();
+            let matched = motion
+                .other
+                .iter()
+                .filter(|l| l.value == line.value)
+                .nth(occurrence);
+            if let Some(target) = matched {
+                y += (target.y - y) * motion.amount;
+                size += (target.size - size) * motion.amount;
+                if align != motion.other_alignment {
+                    let style = line.style(t, size / line.size);
+                    let space = 1424. - rune_text::advance(&line.value, style);
+                    offset = (motion.other_alignment - align) * motion.amount * space;
+                }
+            } else {
+                y += motion.drift * motion.amount;
+            }
+        }
         let color = match t {
             Theme::Paper => Color::BLACK,
             Theme::Advent if line.heading || line.minor => c(GOLD),
@@ -128,23 +209,101 @@ fn slide(s: &State, f: Frame, w: f32, slot: &str) -> El {
         };
         let mut band = row()
             .key(format!("{slot}-line-{i}"))
-            .absolute(88. * scale, line.y * scale)
+            .absolute((88. + offset) * scale, y * scale)
             .w(1424. * scale);
-        if !t.plain() || p.boxes.len() > 10 {
+        if align == 0.5 {
             band = band.justify_center()
-        } else if p.card {
+        } else if align == 1. {
             band = band.justify_end()
         }
         screen = screen.child(
             band.child(
                 text(line.value.clone())
-                    .font(line.style(t, scale).lh(line.size * 1.1 * scale))
+                    .font(
+                        line.style(t, scale * (size / line.size))
+                            .lh(size * 1.1 * scale),
+                    )
                     .color(color),
             ),
         );
     }
     screen
 }
+fn projection(s: &State, cx: &Cx<State>, f: Frame, width: f32) -> El {
+    let still = || slide(s, f, width, "audience").key("output");
+    let Some(old) = &s.outgoing else {
+        return still();
+    };
+    let now = cx.unix_ms();
+    let elapsed = now - old.started.get_or_init(|| now);
+    let duration = match old.effect {
+        Transition::None => return still(),
+        Transition::Crossfade => 350,
+        Transition::Wipe => 600,
+        Transition::MagicMove => 450,
+    };
+    if elapsed < 0 || elapsed >= duration {
+        return still();
+    }
+    cx.wake_at_unix(now + 10);
+    let progress = elapsed as f32 / duration as f32;
+    let eased = progress * progress * (3. - 2. * progress);
+    let previous = old
+        .remote
+        .as_ref()
+        .unwrap_or_else(|| s.frame_deck(old.frame));
+    let from = &previous.pages[old.frame.page];
+    let to = &s.frame_deck(f).pages[f.page];
+    let moving = old.effect == Transition::MagicMove;
+    let outgoing = draw_slide(
+        s,
+        from,
+        old.frame,
+        width,
+        "previous",
+        moving.then(|| Move {
+            other: &pages(to, f.theme)[f.part].lines,
+            other_alignment: alignment(to, f.theme),
+            amount: eased,
+            drift: -48.,
+        }),
+    );
+    let incoming = draw_slide(
+        s,
+        to,
+        f,
+        width,
+        "audience",
+        moving.then(|| Move {
+            other: &pages(from, old.frame.theme)[old.frame.part].lines,
+            other_alignment: alignment(from, old.frame.theme),
+            amount: 1. - eased,
+            drift: 48.,
+        }),
+    );
+    let incoming = if old.effect == Transition::Wipe {
+        // Sweep a soft edge entirely past both ends of the slide.
+        let feather = 0.30;
+        let edge = progress * (1. + feather);
+        let alpha = |y: f32| ((edge - y) / feather).clamp(0., 1.);
+        incoming.mask_linear(
+            std::f32::consts::PI,
+            [
+                (0., alpha(0.)),
+                ((edge - feather).max(0.), alpha(0.)),
+                (edge.min(1.), alpha(1.)),
+                (1., alpha(1.)),
+            ],
+        )
+    } else {
+        incoming.opacity(eased)
+    };
+    col()
+        .size(width, width * 9. / 16.)
+        .child(outgoing.key("previous-output"))
+        .child(incoming.key("output").absolute(0., 0.))
+}
+
 pub fn audience(s: &State, cx: &mut Cx<State>) -> El {
     let (w, h) = cx.window_size();
     let mut root = col()
@@ -154,7 +313,7 @@ pub fn audience(s: &State, cx: &mut Cx<State>) -> El {
         .fill(Color::BLACK)
         .on_double_press(|_: &mut State, tx: &mut Tx| tx.toggle_full_screen());
     if let Some(f) = s.live {
-        root = root.child(slide(s, f, w.min(h * 16. / 9.), "audience").key("output"))
+        root = root.child(projection(s, cx, f, w.min(h * 16. / 9.)))
     }
     root
 }
@@ -172,6 +331,11 @@ const RETURN_ICON: Icon = Icon {
     name: "return-to-service",
     view: 24.,
     body: r#"<path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 6 6v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+const TRANSITION_ICON: Icon = Icon {
+    name: "slide-transition",
+    view: 24.,
+    body: r#"<path d="M3 5h18v14H3zM12 5v14M15 8h.5M18 8h.5M15 12h.5M18 12h.5M15 16h.5M18 16h.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
 const PLAY_ICON: Icon = Icon {
     name: "go-live",
@@ -541,7 +705,9 @@ fn library_preview(s: &State, deck: usize, page: usize, width: f32) -> El {
 fn presentation_controls(s: &State, compact: bool) -> El {
     let mut actions = row().items_center().gap(if compact { 6. } else { 10. });
     if s.search.is_none() {
-        actions = actions.child(theme_picker(s.selected.theme));
+        actions = actions
+            .child(theme_picker(s.selected.theme))
+            .child(transition_picker(s.transition, compact));
         if !s.audience_open && cfg!(target_arch = "wasm32") {
             actions = actions.child(label("Disconnected", 14., LIVE));
         } else if !s.audience_open {

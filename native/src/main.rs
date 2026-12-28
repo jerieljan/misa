@@ -20,6 +20,41 @@ struct Frame {
     theme: Theme,
     part: usize,
 }
+#[derive(Clone, Copy, PartialEq)]
+enum Transition {
+    None,
+    Crossfade,
+    Wipe,
+    MagicMove,
+}
+
+impl Transition {
+    const ALL: [Self; 4] = [Self::None, Self::Crossfade, Self::Wipe, Self::MagicMove];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Crossfade => "Crossfade",
+            Self::Wipe => "Gradient wipe",
+            Self::MagicMove => "Magic Move",
+        }
+    }
+
+    fn parse(value: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|t| t.name() == value)
+            .unwrap_or(Self::None)
+    }
+}
+
+struct Outgoing {
+    frame: Frame,
+    remote: Option<Deck>,
+    effect: Transition,
+    started: std::cell::OnceCell<i64>,
+}
+
 // A server snapshot remains independent of the searchable library, even after a rebuild.
 const REMOTE_DECK: usize = usize::MAX;
 struct State {
@@ -28,6 +63,8 @@ struct State {
     sky: std::cell::OnceCell<Pixels>,
     selected: Frame,
     live: Option<Frame>,
+    transition: Transition,
+    outgoing: Option<Outgoing>,
     following: bool,
     positions: Vec<usize>,
     service: Option<Frame>,
@@ -94,6 +131,8 @@ impl State {
             sky: Default::default(),
             selected,
             live: None,
+            transition: Transition::None,
+            outgoing: None,
             following: false,
             positions,
             service: None,
@@ -128,13 +167,26 @@ impl State {
         self.following = false;
         self.search = None;
     }
+    fn show(&mut self, frame: Frame, remote: Option<Deck>, effect: Transition) {
+        self.outgoing = self
+            .live
+            .filter(|&old| effect != Transition::None && (old != frame || remote.is_some()))
+            .map(|old| Outgoing {
+                frame: old,
+                remote: self.remote.take(),
+                effect,
+                started: Default::default(),
+            });
+        self.remote = remote;
+        self.live = Some(frame);
+    }
     fn publish(&mut self) {
         if self.audience_open && !self.deck().pages[self.selected.page].hidden {
             #[cfg(target_arch = "wasm32")]
             web::publish(self);
             #[cfg(not(target_arch = "wasm32"))]
             {
-                self.live = Some(self.selected);
+                self.show(self.selected, None, self.transition);
             }
             self.following = true;
         }
@@ -150,6 +202,7 @@ impl State {
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.live = None;
+            self.outgoing = None;
         }
         self.following = false
     }
@@ -288,7 +341,11 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                 "f" => s.publish(),
                 "b" => s.blackout(),
                 "h" => s.hold(),
-                " " if matches!(tx.focused(), Some("find" | "theme" | "version" | "resume")) => {
+                " " if matches!(
+                    tx.focused(),
+                    Some("find" | "theme" | "transition" | "version" | "resume")
+                ) =>
+                {
                     return false;
                 }
                 " " => s.step(1),

@@ -1,5 +1,5 @@
 // One Rune runtime per browser page. Only the presenter receives the private library.
-use super::{App, AppSpec, Deck, Frame, State, key, library, view};
+use super::{App, AppSpec, Deck, Frame, State, Transition, key, library, view};
 use serde_json::{Value, json};
 use std::cell::OnceCell;
 use wasm_bindgen::prelude::*;
@@ -64,7 +64,7 @@ pub fn publish(s: &State) {
         &p.heading
     };
     let public = json!({
-        "id":d.id, "kind":d.kind, "title":d.title, "theme":theme.id(),
+        "id":d.id, "kind":d.kind, "title":d.title, "theme":theme.id(), "transition":s.transition.name(),
         "page":{
             "slide":p.number, "part":s.selected.part+1, "heading":heading,
             "type":if p.card{"card"}else{"text"},
@@ -86,6 +86,7 @@ pub fn receive(event: &str, data: String) {
                     return;
                 };
                 if v.is_null() {
+                    s.outgoing = None;
                     s.remote = None;
                     s.live = None;
                     return;
@@ -98,13 +99,24 @@ pub fn receive(event: &str, data: String) {
                     return;
                 };
                 v["slides"] = json!([page]);
-                s.remote = library::parse(vec![v]).pop();
-                s.live = Some(Frame {
-                    deck: super::REMOTE_DECK,
-                    page: 0,
-                    theme,
-                    part: 0,
-                });
+                let effect = if s.decks.is_empty() {
+                    Transition::parse(v["transition"].as_str().unwrap_or_default())
+                } else {
+                    Transition::None
+                };
+                let Some(deck) = library::parse(vec![v]).pop() else {
+                    return;
+                };
+                s.show(
+                    Frame {
+                        deck: super::REMOTE_DECK,
+                        page: 0,
+                        theme,
+                        part: 0,
+                    },
+                    Some(deck),
+                    effect,
+                );
             }
             "library" => {
                 let decks = parse(&data);
@@ -126,6 +138,7 @@ pub fn receive(event: &str, data: String) {
                         part: 0,
                     };
                 }
+                next.transition = s.transition;
                 next.sky = std::mem::take(&mut s.sky);
                 next.remote = s.remote.take();
                 next.live = s.live;
