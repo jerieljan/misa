@@ -2,9 +2,9 @@
 
 Misa runs in a browser or as a [native desktop app](native/README.md). Both use Rune for the presenter and audience views. The browser version runs on one computer or across a local network.
 
-Edit the shared Rune views in [native/src/view.rs](native/src/view.rs), the browser integration in [native/src/web.rs](native/src/web.rs) and [web/](web/), and the parish library in [presentations/](presentations/). The [original React presenter](live/) and [portable offline viewer](viewer/) remain available.
+Edit the shared Rune views in [native/src/view.rs](native/src/view.rs), the browser integration in [native/src/web.rs](native/src/web.rs) and [web/](web/), and the public [sample library](examples/sample-library/README.md). The [original React presenter](live/) and [portable offline viewer](viewer/) remain available.
 
-[Readability and certification](READABILITY.md) · [Project foundations](FOUNDATIONS.md) · [Authoring guide](FORMAT.md) · [First import](IMPORT.md)
+[Readability and certification](READABILITY.md) · [Project foundations](FOUNDATIONS.md) · [Authoring guide](FORMAT.md) · [Sample library](examples/sample-library/README.md)
 
 Start with the foundations guide to learn how to keep variations independent, how the viewer handles slide breaks and what to check before retiring an original deck.
 
@@ -34,9 +34,9 @@ bun run lan
 5. By default, opening another presentation, switching versions, changing themes or returning to a service freezes the output. Select the blue **Freeze** button or press **F** to resume. Open a service before a song to save your place.
 6. For immediate switches, choose **Follow** while live or frozen. From Frozen, this immediately shows the selected visible slide. Clicking a Library result or pressing Enter now sends it to the audience. Hovering and moving through results with the arrow keys stay private. Hidden slides also stay private. Choose **Follow** again to return to Live, or **Freeze** to hold the current slide.
 
-### Navigate Mass and New Roman Missal
+### Navigate service collections
 
-Click the title to switch between [Mass](presentations/service/mass/index.md) and [New Roman Missal](presentations/service/new-roman-missal/index.md). Each keeps its place during the session. Expand a group in the outline and choose a section. **[** and **]** move between sections. Section jumps land on the first visible content slide. Arrow keys still include the black pauses.
+Click the title to switch between service collections in your library. Each keeps its place during the session. Expand a group in the outline and choose a section. **[** and **]** move between sections. Section jumps land on the first visible content slide. Arrow keys still include the black pauses.
 
 Press **S** to search this collection by section or words on a slide. Press **/** from the presenter to search the whole library. **Show skipped** reveals alternatives for private review. A section jump while live works like a slide change. Freeze first to preview privately.
 
@@ -68,14 +68,13 @@ The presenter fetches the private library from the local server. Only the public
 
 ## Use a separate slide library
 
-Misa works with any standalone library directory that follows [FORMAT.md](FORMAT.md). Pass `--data <dir>` (or set `MISA_DATA=<dir>`) to run the server, build the offline viewer, or certify songs against another folder. A standalone library only needs a `presentations/` folder, plus optional `artwork/` JPEGs and `library/` readability ledgers.
-
-Try the public [sample library](examples/sample-library/README.md) without any parish files:
+Misa works with any standalone library directory that follows [FORMAT.md](FORMAT.md). Without `--data`, Misa runs against the included [sample library](examples/sample-library/README.md). Pass `--data <dir>` (or set `MISA_DATA=<dir>`) to run the server, build the offline viewer, or certify songs against your own library folder. A library only needs a `presentations/` folder, plus optional `artwork/` JPEGs and `library/` readability ledgers.
 
 ```sh
-bun run start -- --data examples/sample-library
-bun tools/build-viewer.mjs --data examples/sample-library
-node tools/certify.mjs --data examples/sample-library
+bun run start -- --data /path/to/your-library
+bun run lan -- --data /path/to/your-library
+bun tools/build-viewer.mjs --data /path/to/your-library
+node tools/certify.mjs --data /path/to/your-library
 ```
 
 ## Run locally
@@ -95,32 +94,11 @@ The viewer uses manual advance and skips hidden slides during playback. The thum
 After cloning or editing Markdown, build the offline viewer and indexes from the project root with uv and Bun.
 
 ```sh
-uv run tools/presentations.py build
-bun tools/build-viewer.mjs
+uv run tools/presentations.py build --source examples/sample-library/presentations --out examples/sample-library/dist
+bun tools/build-viewer.mjs --data examples/sample-library
 ```
 
-The bundler replaces `Viewer.html` each time.
+The bundler replaces `Viewer.html` in the library directory each time.
 
-[Browse editable presentations](dist/INDEX.md) · [Review migration issues](library/REVIEW.md) · [Song replacements and retained arrangements](library/SONG-CLEANUP.md)
-
-Edit the Markdown files in `presentations/`. The browse page updates when you build. Start with [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) for named sections or [Mass](presentations/service/mass/index.md) for a service.
-
-Git tracks the editable Markdown, viewer source, themes, tools and the [migration records](IMPORT.md) in `library/`. The generated `dist/` folder and `Viewer.html` stay local.
-
-The local `originals/` folder holds the PowerPoint and Keynote files, including the source decks from the first import. Git ignores this folder. Keep a separate backup of these files and their embedded media. A fresh clone can build the viewer from the tracked files.
-
-## Archive history
-
-This **Mass Powerpoint Slides** is the repository for all 
-Powerpoint slides used in Mass starting *2020-01-19*
-
-Historically, the files were kept in Google Drive (`me@jerieljan.com`)
-and were even stored on this same OneDrive account in the distant past,
-but all that has been reverted back to this account.
-
-Reasons for doing so:
-
-- OneDrive and Microsoft Office integration
-- Files have been deduplicated and reorganized.
-- Space is needed in the Google Drive for other documents.
+Git tracks the viewer source, themes, tools, format documentation and the public [sample library](examples/sample-library/README.md). Generated `dist/` folders and `Viewer.html` files stay local.
 

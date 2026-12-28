@@ -7,7 +7,10 @@ export const ARTWORK_FILES = ['church.jpg', 'chapel.jpg', 'products.jpg', 'poste
 
 export function resolveDataPaths(options = {}) {
   const rawData = options.data ?? process.env.MISA_DATA
-  const dataDir = rawData ? resolve(rawData) : ENGINE_ROOT
+  const defaultData = existsSync(resolve(ENGINE_ROOT, 'presentations'))
+    ? ENGINE_ROOT
+    : resolve(ENGINE_ROOT, 'examples/sample-library')
+  const dataDir = rawData ? resolve(rawData) : defaultData
   const presentationsDir = resolve(dataDir, 'presentations')
   const rawOut = options.out ?? process.env.MISA_OUT
   const outDir = rawOut ? resolve(rawOut) : resolve(dataDir, 'dist')
