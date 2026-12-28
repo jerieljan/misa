@@ -12,7 +12,7 @@ cd native
 cargo run --locked
 ```
 
-Move **Misa · Audience** onto the projector and double-click it to toggle full screen. If you close the audience window, choose **Reopen audience** in the presenter. It restarts in black. Give the presenter window keyboard focus. The audience starts in black. Rebuild the library and restart Misa after editing Markdown. Set `MISA_LIBRARY` to the absolute directory containing catalog.json if you move the library.
+Move **Misa · Audience** onto the projector and double-click it to toggle full screen. If you close the audience window, choose **Reopen audience** in the presenter. It restarts in black. Give the presenter window keyboard focus. The audience starts in black. Rebuild the library and restart Misa after editing Markdown. Set `MISA_LIBRARY` to the directory containing `catalog.json` if you use a separate library, and optionally set `MISA_ARTWORK` to a folder of service JPEGs (otherwise Misa checks `artwork/` and `themes/service/` beside the compiled library).
 
 | Action | Control |
 | --- | --- |
@@ -32,7 +32,7 @@ Paper, Ink and Ember use Inter. Advent, Contrast, Vine, Paschal and Parol use So
 
 ## Drive Rune without opening windows
 
-Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. The default is the Keynote Mass deck. Set `MISA_THEME` to `paper`, `ink`, `advent`, `contrast`, `vine`, `paschal`, `ember`, `parol` or `allo` to choose the initial theme.
+Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. By default Misa opens the first service collection in the library. Set `MISA_THEME` to `paper`, `ink`, `advent`, `contrast`, `vine`, `paschal`, `ember`, `parol` or `allo` to choose the initial theme. Run `misa rehearse engine-hash` to print the engine and font fingerprint used by `tools/certify.mjs`.
 
 ```sh
 export MISA_DECK=mass-key-ab734e1a MISA_SLIDE=3

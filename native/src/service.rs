@@ -5,18 +5,46 @@ use crate::{
     library::Page,
 };
 use rune::{Color, El, Pixels, SurfaceFit, el};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{fs, io, path::Path};
+use std::sync::OnceLock;
 
-const CHURCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/church.jpg"));
-const CHAPEL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/chapel.jpg"));
-const PRODUCTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/products.jpg"));
-const POSTER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/poster.jpg"));
+pub const ARTWORK_FILES: [&str; 4] = ["church.jpg", "chapel.jpg", "products.jpg", "poster.jpg"];
+static ARTWORK: OnceLock<[Vec<u8>; 4]> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn init_from_dir(dir: Option<&Path>) {
+    let loaded = ARTWORK_FILES.map(|name| {
+        let Some(dir) = dir else {
+            return Vec::new();
+        };
+        match fs::read(dir.join(name)) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => panic!("Cannot read {}: {e}", dir.join(name).display()),
+        }
+    });
+    let _ = ARTWORK.set(loaded);
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn init_from_bytes(bytes: [Vec<u8>; 4]) {
+    let _ = ARTWORK.set(bytes);
+}
+
+fn art(index: usize) -> &'static [u8] {
+    ARTWORK
+        .get()
+        .map(|all| all[index].as_slice())
+        .unwrap_or(&[])
+}
 
 pub fn missing(design: &str) -> bool {
     match design {
-        "poster" => POSTER.is_empty(),
-        "products" => PRODUCTS.is_empty(),
-        "prayer-title" => CHAPEL.is_empty(),
-        "welcome" | "celebration" | "response" | "readings" | "acclamation" => CHURCH.is_empty(),
+        "poster" => art(3).is_empty(),
+        "products" => art(2).is_empty(),
+        "prayer-title" => art(1).is_empty(),
+        "welcome" | "celebration" | "response" | "readings" | "acclamation" => art(0).is_empty(),
         _ => false,
     }
 }
@@ -111,10 +139,10 @@ pub fn measure(p: &Page, t: Theme) -> Layout {
             );
         }
         "prayer-title" => block(&p.body, [480., 60., 1040., 780.], 88., 680., 1., false),
-        "products" if PRODUCTS.is_empty() || t == Theme::Contrast => {
+        "products" if art(2).is_empty() || t == Theme::Contrast => {
             block(&p.body, [95., 70., 1410., 760.], 90., 620., 0.5, false)
         }
-        "poster" if POSTER.is_empty() => {
+        "poster" if art(3).is_empty() => {
             block(&p.body, [95., 70., 1410., 760.], 90., 620., 0.5, false)
         }
         "products" => {
@@ -143,7 +171,7 @@ pub fn measure(p: &Page, t: Theme) -> Layout {
 
 fn decode(bytes: &[u8]) -> Pixels {
     let mut decoder = jpeg_decoder::Decoder::new(bytes);
-    let rgb = decoder.decode().expect("Embedded service artwork");
+    let rgb = decoder.decode().expect("Service artwork JPEG");
     let info = decoder.info().unwrap();
     let rgba = rgb
         .chunks_exact(3)
@@ -169,7 +197,7 @@ pub fn background(s: &State, root: El, p: &Page, t: Theme, k: f32, slot: &str) -
     };
     let black = root.fill(Color::BLACK);
     if p.design == "poster" {
-        return photo(black, 3, POSTER, [350., 0., 900., 900.]);
+        return photo(black, 3, art(3), [350., 0., 900., 900.]);
     }
     if t == Theme::Contrast {
         return black;
@@ -179,10 +207,10 @@ pub fn background(s: &State, root: El, p: &Page, t: Theme, k: f32, slot: &str) -
         "products" => photo(
             black.fill(Color::WHITE),
             2,
-            PRODUCTS,
+            art(2),
             [12., 110., 802., 680.],
         ),
-        "prayer-title" => photo(black, 1, CHAPEL, [0., -150., 1600., 1200.]).child(
+        "prayer-title" => photo(black, 1, art(1), [0., -150., 1600., 1200.]).child(
             el().absolute(0., 0.)
                 .size(1600. * k, 900. * k)
                 .fill(Color::BLACK)
@@ -190,7 +218,7 @@ pub fn background(s: &State, root: El, p: &Page, t: Theme, k: f32, slot: &str) -
         ),
         "welcome" | "celebration" | "response" | "readings" | "acclamation" => {
             let title = p.design == "celebration";
-            let screen = photo(black, 0, CHURCH, [0., 0., 1600., 900.]).child(
+            let screen = photo(black, 0, art(0), [0., 0., 1600., 900.]).child(
                 el().absolute(0., 0.)
                     .size(1600. * k, 900. * k)
                     .fill(Color::BLACK)

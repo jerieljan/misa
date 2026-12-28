@@ -15,6 +15,8 @@ extern "C" {
     #[wasm_bindgen(js_namespace = misa)]
     fn catalog() -> String;
     #[wasm_bindgen(js_namespace = misa)]
+    fn artwork(name: &str) -> Vec<u8>;
+    #[wasm_bindgen(js_namespace = misa)]
     fn send(frame: &str);
     #[wasm_bindgen(js_namespace = misa, js_name = openDisplay)]
     pub fn open_display();
@@ -23,6 +25,7 @@ extern "C" {
 thread_local! {static APP: OnceCell<rune::AppHandle<State>> = const {OnceCell::new()};}
 
 pub fn run() {
+    crate::service::init_from_bytes(crate::service::ARTWORK_FILES.map(artwork));
     let audience = display();
     let mut spec = AppSpec::new(
         "Misa",

@@ -20,6 +20,8 @@
 # Rebuilt from the editable presentations and viewer source
 /dist/
 /Viewer.html
+/examples/sample-library/dist/
+/examples/sample-library/Viewer.html
 
 # Local tools and OS metadata
 __pycache__/

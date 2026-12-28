@@ -80,13 +80,33 @@ function connect() {
   })
 }
 
+async function loadArtwork() {
+  const art = new Map()
+  try {
+    const manifest = await fetch('/api/artwork/manifest.json')
+    if (!manifest.ok) return art
+    const names = await manifest.json()
+    await Promise.all(
+      names.map(async name => {
+        const res = await fetch('/api/artwork/' + encodeURIComponent(name))
+        if (res.ok) art.set(name, new Uint8Array(await res.arrayBuffer()))
+      }),
+    )
+  } catch {
+    // Missing or unreachable artwork falls back to solid backgrounds and text.
+  }
+  return art
+}
+
 async function start() {
+  const artworkPromise = loadArtwork()
   if (!display) {
     notice.textContent = 'Opening Misa…'
     const initial = await library()
     catalog = initial.data
     revision = initial.revision
   }
+  const art = await artworkPromise
   window.misa = {
     display: () => display,
     readability: () => {
@@ -98,6 +118,7 @@ async function start() {
       catch { return false }
     },
     catalog: () => { const data = catalog; catalog = undefined; return data },
+    artwork: name => art.get(name) || new Uint8Array(0),
     send,
     openDisplay: () => window.open('/display', 'misa-display'),
   }

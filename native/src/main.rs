@@ -134,12 +134,33 @@ struct State {
     collapsed: std::collections::HashSet<(usize, String)>,
     show_hidden: bool,
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn artwork_dir(library_root: &Path) -> Option<std::path::PathBuf> {
+    if let Some(explicit) = env::var_os("MISA_ARTWORK") {
+        let path = std::path::PathBuf::from(explicit);
+        if path.is_dir() {
+            return Some(path);
+        }
+    }
+    let parent = library_root.parent();
+    [
+        Some(library_root.join("artwork")),
+        parent.map(|p| p.join("artwork")),
+        parent.map(|p| p.join("themes/service")),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|p| p.is_dir())
+}
+
 impl State {
     #[cfg(not(target_arch = "wasm32"))]
     fn new() -> Self {
         let root = env::var_os("MISA_LIBRARY")
             .map(Into::into)
             .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist"));
+        let art = artwork_dir(&root);
+        service::init_from_dir(art.as_deref());
         let decks = library::load(&root);
         let mut state = Self::from_decks(decks);
         let decks = &state.decks;
@@ -173,7 +194,8 @@ impl State {
     fn from_decks(decks: Vec<Deck>) -> Self {
         let deck = decks
             .iter()
-            .position(|d| d.id == "mass-key-ab734e1a")
+            .position(|d| d.kind == "service" && d.collection())
+            .or_else(|| decks.iter().position(|d| d.kind == "service"))
             .unwrap_or(0);
         let positions = decks.iter().map(Deck::first).collect::<Vec<_>>();
         let page = positions.get(deck).copied().unwrap_or(0);
@@ -662,6 +684,12 @@ fn main() {
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
+    if env::args().nth(1).as_deref() == Some("rehearse")
+        && env::args().nth(2).as_deref() == Some("engine-hash")
+    {
+        println!("{}", env!("MISA_ENGINE_HASH"));
+        return;
+    }
     let spec = AppSpec {
         fonts: FONTS,
         min_size: Some((960., 640.)),
@@ -670,7 +698,16 @@ fn main() {
             ("live", State::publish),
             ("readability", |s| s.settings_open = true),
             ("black", State::blackout),
-            ("library", |s| s.search("Adeste".into())),
+            ("library", |s| {
+                let sample = s
+                    .decks
+                    .iter()
+                    .find(|d| d.kind == "song")
+                    .and_then(|d| d.title.split_whitespace().next())
+                    .unwrap_or("")
+                    .to_owned();
+                s.search(sample);
+            }),
         ],
         ..AppSpec::new("Misa", (1360., 840.), State::new, view::presenter)
     };

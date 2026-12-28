@@ -1,11 +1,18 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-const read = (name) => readFile(new URL('../' + name, import.meta.url), 'utf8')
-export async function loadDecks() {
-  const catalog = JSON.parse(await read('dist/catalog.json'))
-  const imported = new Map(JSON.parse(await read('library/catalog.json')).map((r) => [r.id, r.source]))
+import { join } from 'node:path'
+import { resolveDataPaths } from './paths.mjs'
+
+export async function loadDecks(options = {}) {
+  const { outDir, libraryDir } = options.outDir ? options : resolveDataPaths(options)
+  const catalog = JSON.parse(await readFile(join(outDir, 'catalog.json'), 'utf8'))
+  const importCatalog = join(libraryDir, 'catalog.json')
+  const imported = existsSync(importCatalog)
+    ? new Map(JSON.parse(await readFile(importCatalog, 'utf8')).map((r) => [r.id, r.source]))
+    : new Map()
   const decks = []
   for (const entry of catalog) {
-    const deck = JSON.parse(await read('dist/' + entry.file))
+    const deck = JSON.parse(await readFile(join(outDir, entry.file), 'utf8'))
     deck.source = imported.get(deck.id) || entry.source
     decks.push(deck)
   }

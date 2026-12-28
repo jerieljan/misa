@@ -66,6 +66,18 @@ The browser downloads the WebAssembly module, scripts and fonts from the present
 
 The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. [Allo Variable](https://allo.joshpuckett.me/), Source Serif 4 and Inter ship with the browser build for consistent text layout. Desktop Misa bundles the same text faces and runs independently of the web session.
 
+## Use a separate slide library
+
+Misa works with any standalone library directory that follows [FORMAT.md](FORMAT.md). Pass `--data <dir>` (or set `MISA_DATA=<dir>`) to run the server, build the offline viewer, or certify songs against another folder. A standalone library only needs a `presentations/` folder, plus optional `artwork/` JPEGs and `library/` readability ledgers.
+
+Try the public [sample library](examples/sample-library/README.md) without any parish files:
+
+```sh
+bun run start -- --data examples/sample-library
+bun tools/build-viewer.mjs --data examples/sample-library
+node tools/certify.mjs --data examples/sample-library
+```
+
 ## Run locally
 
 Use `bun run dev` to build and start Rune locally. After the first build, `bun run start` starts the existing bundle. Restart with `bun run dev` after Rust or browser code changes. For the original React interface, use `bun run dev:react` with Vite hot reload or `bun run build:react` followed by `bun run start:react`. All use [port 5173](http://127.0.0.1:5173/) by default. Set `PORT` to choose another port. Restart after changing [server.ts](server.ts).

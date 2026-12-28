@@ -6,7 +6,7 @@ See [Project foundations](FOUNDATIONS.md) for the design decisions behind this f
 
 Edit Markdown in `presentations/`. A presentation can use a single file or an ordered collection of section files. Songs, prayers, announcements and whole services follow the same rules. The file's identity comes from its `id`, so moving or renaming it does not break references. Keep the ID when revising a presentation. Give each new variation a new ID.
 
-Run `uv run tools/presentations.py build` after editing. The compiler reads only the Markdown tree. It recreates the [catalog](dist/catalog.json), [search index](dist/search.json), [browse page](dist/INDEX.md) and one JSON file per presentation in `dist/decks/`. Use the catalog as the list of current decks. Old generated files may remain after a rename or deletion. Keep source changes in Markdown.
+Run `uv run tools/presentations.py build` after editing (pass `--source <dir>/presentations --out <dir>/dist` for a standalone library). The compiler reads only the Markdown tree. It recreates the [catalog](dist/catalog.json), [search index](dist/search.json), [browse page](dist/INDEX.md) and one JSON file per presentation in `dist/decks/`. Use the catalog as the list of current decks. Old generated files may remain after a rename or deletion. Keep source changes in Markdown.
 
 ## Edit a collection
 
@@ -43,7 +43,7 @@ For a new Sunday, edit the five files under **Sunday Mass** in the [index](prese
 | poster | One box of fallback text |
 | black | No text |
 
-The native and web builds embed available local JPEGs from the ignored `themes/service/` folder. The files are `church.jpg`, `chapel.jpg`, `products.jpg` and `poster.jpg`. Rebuild after changing artwork. Missing files use text and solid backgrounds. Generated binaries can contain local artwork even though Git ignores the images.
+The native and web presenters load available local JPEGs at runtime from `<data>/artwork/` (or `<data>/themes/service/`). The files are `church.jpg`, `chapel.jpg`, `products.jpg` and `poster.jpg`. Missing files use text and solid backgrounds. Compiled binaries never embed local artwork.
 
 ## Write a presentation
 
