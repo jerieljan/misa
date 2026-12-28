@@ -1,7 +1,7 @@
 // Regenerate from Markdown before measuring. Never grant editorial approval on a build.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
@@ -34,16 +34,18 @@ for (const line of output.trim().split('\n')) {
   records.get(row.deck).push(row)
 }
 const engine = createHash('sha256')
-for (const name of ['native/Cargo.lock', 'native/src/layout.rs', 'native/src/readability.rs',
-  'native/src/main.rs', 'native/src/web.rs', 'native/src/library.rs', 'native/src/view.rs', 'native/src/projection.rs', 'native/src/agent.rs',
-  'native/src/advent.rs', 'themes/SourceSerif4.ttf', 'themes/inter-latin.woff2']) {
+const sources = readdirSync('native/src').filter(file => file.endsWith('.rs')).sort()
+for (const name of ['native/Cargo.lock', ...sources.map(file => 'native/src/' + file),
+  'themes/AlloVariable.ttf', 'themes/SourceSerif4.ttf', 'themes/inter-latin.woff2']) {
   engine.update(readFileSync(name))
 }
 const version = engine.digest('hex')
+const themeCount = 9
+const presetCount = 4
 const results = songs.map(({ id, source, slides, file }) => {
   const rows = records.get(id)
   const combinations = new Set(rows.map(r => [r.slide, r.theme, r.preset].join('/')))
-  if (combinations.size !== slides * 16 || rows.length !== combinations.size)
+  if (combinations.size !== slides * themeCount * presetCount || rows.length !== combinations.size)
     throw Error('Incomplete audit for ' + id)
   const inspect = options.inspect.includes(id)
   if (inspect) {
@@ -110,7 +112,7 @@ const counts = ['Needs review', 'Editorial follow-up', 'Passes automated checks'
   .map(status => [status, results.filter(song => song.status === status).length])
 const summary = counts.map(([status, count]) => status + ' — ' + count).join(' · ')
 const report = ['# Song readability', '', summary, '',
-  'Checks include hidden slides, four themes and four presets. Editorial follow-up means the layout passed but a reviewer raised a concern. ' +
+  `Checks include hidden slides, ${themeCount} themes and ${presetCount} presets. Editorial follow-up means the layout passed but a reviewer raised a concern. ` +
   'Open the source to inspect a finding. See [the review guide](../READABILITY.md) for sign-off.', '']
 for (const [status, count] of counts) {
   if (!count) continue

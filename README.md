@@ -38,13 +38,23 @@ Use the transition menu beside the theme picker to change how the audience sees 
 
 Choose **Aa** next to the theme to set readability. Start with **Small TV**, **Large TV**, **Projector** (default) or **Large venue**. Adjust the preferred and maximum line counts, text size and minimum size. Misa saves the settings on this device. For mixed screens, choose settings that work on the hardest screen to read. Changing settings follows the same pause and lock rules as switching themes.
 
-Paper and Ink share line breaks and use Inter with bold refrains. Advent and Contrast use Source Serif 4. All four themes split long lyrics into parts. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the [song review queue](dist/READABILITY.md).
+Choose a theme in the presenter. Paper and Ink share line breaks and use Inter with bold refrains. Advent and Contrast center the words in Source Serif 4.
+
+| Theme | Suggested use | Text layout |
+| --- | --- | --- |
+| Vine | Ordinary Time | Left-aligned serif text beside an olive branch on deep green |
+| Paschal | Easter and solemnities | Centered serif text beneath a gold sunburst on white |
+| Ember | Pentecost and feasts of martyrs | Bold sans serif text at the lower left beside a red stained-glass flame |
+| Parol | Christmas and New Year | Centered ivory text beside a gold and red star lantern |
+| Allo | Baptisms and family Masses | Rounded navy lettering above blue waves and a dove |
+
+All nine themes split long lyrics into parts. The small song title stays at the bottom as you move through the verses. Standalone title cards keep their larger type. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the [song review queue](dist/READABILITY.md).
 
 Anyone who can reach the LAN port can view the current slide. The full library, notes and controls are available only on the server computer. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
 
 The browser downloads the WebAssembly module, scripts and fonts from the presenter computer. No internet connection is needed during Mass. The first load transfers about 11 MB for the compressed WebAssembly module. Open the display before the service. [Rune’s experimental web target](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/WEB.md) can use WebGPU on localhost or trusted HTTPS. Expect CPU rendering on an ordinary HTTP network address. Check responsiveness on the actual projector computer.
 
-The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. Source Serif 4 and Inter ship with the browser build for consistent text layout. Desktop Misa bundles the same text faces and runs independently of the web session.
+The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. [Allo Variable](https://allo.joshpuckett.me/), Source Serif 4 and Inter ship with the browser build for consistent text layout. Desktop Misa bundles the same text faces and runs independently of the web session.
 
 ## Run locally
 

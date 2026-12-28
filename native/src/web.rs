@@ -39,7 +39,9 @@ pub fn run() {
     );
     spec.fonts = super::FONTS;
     let mut app = App::new(spec);
-    app = app.font_url("/SourceSerif4.ttf");
+    app = app
+        .font_url("/SourceSerif4.ttf")
+        .font_url("/AlloVariable.ttf");
     if !audience {
         app = app.on_key_capture(key)
     }
@@ -115,7 +117,7 @@ pub fn receive(event: &str, data: String) {
                     };
                 }
                 next.transition = s.transition;
-                next.sky = std::mem::take(&mut s.sky);
+                next.backgrounds = std::mem::take(&mut s.backgrounds);
                 next.remote = s.remote.take();
                 next.live = s.live;
                 next.audience_open = s.audience_open;

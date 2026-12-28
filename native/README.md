@@ -28,11 +28,11 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 
 The selected transition applies to slide changes, Play from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes pauses the output until you press F. With **Lock** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While locked, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 
-Paper and Ink use Inter. Advent and Contrast use Source Serif 4. All four themes support [responsive lyrics](../READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
+Paper, Ink and Ember use Inter. Advent, Contrast, Vine, Paschal and Parol use Source Serif 4 for the body. Allo uses the bundled Allo Variable face. All nine themes support [responsive lyrics](../READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
 
 ## Drive Rune without opening windows
 
-Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. The default is the Keynote Mass deck. Set `MISA_THEME` to `paper`, `ink`, `advent` or `contrast` to choose the initial theme.
+Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. The default is the Keynote Mass deck. Set `MISA_THEME` to `paper`, `ink`, `advent`, `contrast`, `vine`, `paschal`, `ember`, `parol` or `allo` to choose the initial theme.
 
 ```sh
 export MISA_DECK=mass-key-ab734e1a MISA_SLIDE=3

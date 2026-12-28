@@ -1,13 +1,20 @@
 mod advent;
+mod allo;
+mod ember;
 mod layout;
+mod parol;
+mod paschal;
 mod projection;
 mod readability;
-use layout::Theme;
+mod theme;
+mod vine;
 use readability::Profile;
+use theme::Theme;
 #[cfg(not(target_arch = "wasm32"))]
 const FONTS: &[&[u8]] = &[
     include_bytes!("../../themes/inter-latin.woff2"),
     include_bytes!("../../themes/SourceSerif4.ttf"),
+    include_bytes!("../../themes/AlloVariable.ttf"),
 ];
 #[cfg(target_arch = "wasm32")]
 const FONTS: &[&[u8]] = &[include_bytes!("../../themes/inter-latin.woff2")];
@@ -79,7 +86,7 @@ enum Playback {
 struct State {
     decks: Vec<Deck>,
     remote: Option<Deck>,
-    sky: std::cell::OnceCell<Pixels>,
+    backgrounds: [std::cell::OnceCell<Pixels>; Theme::ALL.len()],
     selected: Frame,
     settings_open: bool,
     save_failed: bool,
@@ -153,7 +160,7 @@ impl State {
         Self {
             decks,
             remote: None,
-            sky: Default::default(),
+            backgrounds: Default::default(),
             selected,
             settings_open: false,
             save_failed: false,

@@ -32,6 +32,7 @@ pub struct Page {
     pub chorus: bool,
     pub card: bool,
     pub intentional_blank: bool,
+    pub song: bool,
     pub song_title: String,
     pub number: usize,
     pub section: String,
@@ -221,6 +222,7 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
                 card,
                 intentional_blank: slide["type"] == "no-text",
                 chorus,
+                song,
                 song_title: if song && slide["heading"].is_null() && (card || !boxes.is_empty()) {
                     field(entry, "title")
                 } else {
@@ -256,6 +258,14 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
 }
 
 impl Page {
+    pub fn title(&self) -> &str {
+        if self.heading.is_empty() {
+            &self.song_title
+        } else {
+            &self.heading
+        }
+    }
+
     pub fn excerpt(&self) -> &str {
         if !self.body.is_empty() {
             self.body.lines().next().unwrap()

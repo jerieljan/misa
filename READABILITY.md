@@ -11,7 +11,9 @@ Open a familiar song, select **Aa** beside the theme, and choose a preset. Start
 | Projector (default) | 4 | 6 | 11.5% | 9% |
 | Large venue | 6 | 8 | 9% | 7% |
 
-The percentages refer to slide height. A short line stays at the preferred size. Misa counts visible lyric lines after wrapping. Blank lines, titles and credits use space but do not count toward the limit. Advent has less room for text than Paper. A six-line stanza can become two three-line pages with a four-line limit.
+The percentages refer to slide height. A short line stays at the preferred size. Misa counts visible lyric lines after wrapping. Blank lines, titles and credits use space but do not count toward the limit. Vine, Ember and Parol reserve space along one side, so long lines can wrap sooner. Paschal allows wider lines but reserves space above the text. Advent and Contrast have the least vertical space. A six-line stanza can become two three-line pages with a four-line limit.
+
+On lyric slides, the small song title stays at the bottom even when the number of lines changes. Misa reserves room for it before choosing page turns. Standalone title cards and fixed slides keep their own layouts.
 
 Under **Lines**, the left number guides page balance. The right number sets the maximum for responsive pages. Both accept 1 to 8 lines. Drag the left handle to set **Min** and the right handle to set **Text**. Both range from 5% to 18% in half-point steps. The preview updates as you drag. The controls keep the target and limit in order. Adjust any value to customize the profile. The browser saves it for the current site. Desktop saves it in the user's Misa configuration directory. Rehearsal leaves these preferences alone.
 
@@ -29,7 +31,7 @@ bun run certify
 
 This rebuilds the Markdown library, measures every song version including hidden slides, and writes a [review queue](dist/READABILITY.md) and [per-page measurements](dist/readability.json). These local files describe the last run. Rebuild them before relying on a status. Use `bun run certify --check` to return a failing exit code for automated problems or expired reviews. Unreviewed versions that pass automation do not fail this command.
 
-The audit covers the four presets with Paper, Ink, Advent and Contrast in Rune. It checks the measured bounds, visible line count, minimum size, empty pages, word order and completeness, inseparable boxes and omitted media. It flags responsive text more than 15% below target for consistency review. It sends each projected part through the same serialization and decoding code used by the browser and compares the resulting lines. It cannot measure viewing distance, room lighting, contrast on a particular panel or the musical timing of a turn. Custom profiles and the legacy React and portable viewers are outside this certification.
+The audit checks each song slide in all 36 combinations of the four presets and nine Rune themes. It checks the measured bounds, visible line count, minimum size, empty pages, word order and completeness, inseparable boxes and omitted media. It flags responsive text more than 15% below target for consistency review. It sends each projected part through the same serialization and decoding code used by the browser and compares the resulting lines. It cannot measure viewing distance, room lighting, contrast on a particular panel or the musical timing of a turn. Custom profiles and the legacy React and portable viewers are outside this certification.
 
 | Status | Meaning |
 | --- | --- |

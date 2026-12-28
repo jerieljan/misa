@@ -1,6 +1,6 @@
 // All measurements use a 1600 x 900 reference frame. Scale the finished lines
 // as a unit so a thumbnail cannot reflow differently from the projector.
-use crate::{library::Page, readability::Profile};
+use crate::{Theme, library::Page, readability::Profile};
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, rc::Rc};
 
@@ -20,38 +20,6 @@ pub struct Placement {
 
 use rune::{TextStyle, tok::Family};
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Theme {
-    Paper,
-    Ink,
-    Advent,
-    Contrast,
-}
-impl Theme {
-    pub const ALL: [Self; 4] = [Self::Paper, Self::Ink, Self::Advent, Self::Contrast];
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Paper => "Paper",
-            Self::Ink => "Ink",
-            Self::Advent => "Advent",
-            Self::Contrast => "Contrast",
-        }
-    }
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Paper => "paper",
-            Self::Ink => "ink",
-            Self::Advent => "advent",
-            Self::Contrast => "contrast",
-        }
-    }
-    pub fn parse(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|t| t.id() == id)
-    }
-    pub fn plain(self) -> bool {
-        matches!(self, Self::Paper | Self::Ink)
-    }
-}
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Line {
     pub x: Option<f32>,
@@ -66,15 +34,30 @@ impl Line {
     pub fn style(&self, theme: Theme, scale: f32) -> TextStyle {
         let px = self.size * scale;
         let style = TextStyle::new(px, self.weight);
-        if theme.plain() || self.x.is_some() {
+        if theme == Theme::Allo && self.x.is_none() {
+            let label = self.minor || self.heading && self.size < 50.;
+            style
+                .family(Family::Named("Allo Variable"))
+                .optical_size(if label { 14. } else { 32. })
+                .variations(if label { "'ROND' 50" } else { "'ROND' 85" })
+        } else if theme.plain()
+            || theme == Theme::Ember
+            || self.x.is_some()
+            || ((self.heading || self.minor)
+                && matches!(theme, Theme::Vine | Theme::Paschal | Theme::Parol))
+        {
             style
                 .family(Family::Named("Inter"))
                 .optical_size(32.)
                 .tracking(if self.heading { -0.04 } else { -0.02 } * px)
         } else if self.heading || self.minor {
-            style
+            style.optical_size(self.size)
         } else {
-            style.family(Family::Named("Source Serif 4"))
+            // Fix the optical size at the reference canvas. Otherwise Source Serif
+            // widens its glyphs on small previews and can clip an already fitted line.
+            style
+                .family(Family::Named("Source Serif 4"))
+                .optical_size(self.size)
         }
     }
 }
@@ -187,12 +170,20 @@ fn balanced(value: &str, style: TextStyle, width: f32, phrases: bool) -> Vec<(&s
                 }
             }
         }
-        // Unicode line breaking permits a break after a hyphen. A page turn
-        // there can separate halves of the same word, so fall back to spaces.
-        if !line.split_whitespace().eq(runs
-            .iter()
-            .flat_map(|(r, _)| line[r.clone()].split_whitespace()))
+        // A line can widen when shaped in isolation. Rewrap at spaces if that
+        // overflows, or if a Unicode break would split a word across pages.
+        let start = result.len();
+        result.extend(runs.into_iter().map(|(r, _)| {
+            let value = line[r].trim();
+            (value, rune_text::advance(value, style))
+        }));
+        let measured = &result[start..];
+        if measured.iter().any(|(_, w)| *w > width + 0.5)
+            || !line.split_whitespace().eq(measured
+                .iter()
+                .flat_map(|(text, _)| text.split_whitespace()))
         {
+            result.truncate(start);
             let mut rest = line.trim();
             while !rest.is_empty() {
                 let mut cut = 0;
@@ -213,12 +204,7 @@ fn balanced(value: &str, style: TextStyle, width: f32, phrases: bool) -> Vec<(&s
                 result.push((value, rune_text::advance(value, style)));
                 rest = rest[cut..].trim_start();
             }
-            continue;
         }
-        result.extend(runs.into_iter().map(|(r, _)| {
-            let value = line[r].trim();
-            (value, rune_text::advance(value, style))
-        }));
     }
     result
 }
@@ -230,14 +216,9 @@ fn measure_space(p: &Page, theme: Theme, boxes: &[String], size: f32, scale: f32
     let plain = theme.plain();
     let dense = boxes.len() > 10;
     let baseline = plain && !dense;
-    let width = if baseline { 1424. } else { 1390. };
-    let limit = match theme {
-        Theme::Advent => 512.,
-        Theme::Contrast => 512.,
-        _ if dense => 810.,
-        _ if p.card => 684.,
-        _ => 792.,
-    };
+    let area = theme.area(p.card, dense);
+    let title = p.title();
+    let pinned = theme.pins_title(p) && !title.is_empty();
     let mut lines = vec![];
     let mut height = 0.;
     let mut fits = true;
@@ -258,8 +239,8 @@ fn measure_space(p: &Page, theme: Theme, boxes: &[String], size: f32, scale: f32
                 heading,
                 minor,
             };
-            for (value, w) in balanced(value, proto.style(theme, 1.), width, !plain) {
-                fits &= w <= width + 0.5;
+            for (value, w) in balanced(value, proto.style(theme, 1.), area.width, !plain) {
+                fits &= w <= area.width + 0.5;
                 lines.push(Line {
                     value: value.to_string(),
                     y: height,
@@ -268,18 +249,13 @@ fn measure_space(p: &Page, theme: Theme, boxes: &[String], size: f32, scale: f32
                 height += px * scale * leading;
             }
         };
-    let title = if p.heading.is_empty() && plain {
-        &p.song_title
-    } else {
-        &p.heading
-    };
     if baseline && p.card {
         block(&title.to_uppercase(), 103.5, 250., 1., true, false)
-    } else if !baseline {
+    } else if !baseline && !pinned {
         block(
             title,
             if p.card { 86. } else { 34.2 },
-            500.,
+            theme.heading_weight(),
             1.2,
             true,
             false,
@@ -289,31 +265,48 @@ fn measure_space(p: &Page, theme: Theme, boxes: &[String], size: f32, scale: f32
         block(
             b,
             size,
-            if p.chorus {
-                700.
-            } else if dense {
-                600.
-            } else {
-                400.
-            },
-            if baseline { 1.18 } else { 1.22 },
+            theme.body_weight(p.chorus, dense),
+            area.leading,
             false,
             false,
         )
     }
-    block(&p.footer, 33.3, 400., 1.1, false, true);
+    block(&p.footer, 33.3, theme.footer_weight(), 1.1, false, true);
     if baseline && !p.card {
         block(&title.to_uppercase(), 34.2, 300., 1.1, true, false)
     }
-    let offset = if !baseline {
-        (900. - height) / 2.
-    } else if p.card {
-        738. - height
-    } else {
-        54.
-    };
+    // Keep the label independent of stanza height and any emergency lyric scaling.
+    // Use the bottom margin first and reserve space only where it overlaps the body.
+    let mut limit = area.height;
+    if pinned {
+        let label = Line {
+            x: None,
+            value: String::new(),
+            size: 34.2,
+            y: 0.,
+            weight: theme.heading_weight(),
+            heading: true,
+            minor: false,
+        };
+        let rows = balanced(title, label.style(theme, 1.), area.width, false);
+        let leading = label.size * 1.1;
+        let top = 846. - leading * rows.len() as f32;
+        limit = limit.min(top - 18. - area.top);
+        for (i, (value, width)) in rows.into_iter().enumerate() {
+            fits &= width <= area.width + 0.5;
+            lines.push(Line {
+                value: value.into(),
+                y: top + i as f32 * leading,
+                ..label
+            });
+        }
+    }
     let remaining = limit - height;
+    let offset = area.top + remaining * area.vertical;
     for l in &mut lines {
+        if pinned && l.heading {
+            continue;
+        }
         l.y += offset;
         if baseline && !p.card && l.heading {
             l.y += remaining
@@ -391,7 +384,7 @@ fn centered(p: &Page, t: Theme) -> Layout {
 }
 // Non-song slides without an author override keep their original layout rules.
 fn automatic(p: &Page, t: Theme) -> Vec<Layout> {
-    if !t.plain() {
+    if matches!(t, Theme::Advent | Theme::Contrast) {
         return vec![centered(p, t)];
     }
     let floor = if p.boxes.len() > 10 { 60 } else { 85 };
@@ -517,12 +510,12 @@ fn flow(p: &Page, t: Theme, profile: Profile, size: f32) -> Option<Vec<Layout>> 
         y: 0.,
         value: String::new(),
         size,
-        weight: if p.chorus { 700. } else { 400. },
+        weight: t.body_weight(p.chorus, false),
         heading: false,
         minor: false,
     }
     .style(t, 1.);
-    let width = if t.plain() { 1424. } else { 1390. };
+    let area = t.area(false, false);
     let mut rows = vec![];
     let mut stanza = false;
     for phrase in p.body.lines() {
@@ -530,8 +523,11 @@ fn flow(p: &Page, t: Theme, profile: Profile, size: f32) -> Option<Vec<Layout>> 
             stanza = true;
             continue;
         }
-        for (i, (value, w)) in balanced(phrase, style, width, true).into_iter().enumerate() {
-            if w > width + 0.5 {
+        for (i, (value, w)) in balanced(phrase, style, area.width, true)
+            .into_iter()
+            .enumerate()
+        {
+            if w > area.width + 0.5 {
                 return None;
             }
             rows.push((value, i == 0, stanza));
@@ -548,7 +544,7 @@ fn flow(p: &Page, t: Theme, profile: Profile, size: f32) -> Option<Vec<Layout>> 
     if !probe.fits {
         return None;
     }
-    let leading = size * if t.plain() { 1.18 } else { 1.22 };
+    let leading = size * area.leading;
     let capacity = 1 + ((remaining + 0.01) / leading).floor().max(0.) as usize;
     let mut cost = vec![usize::MAX; n + 1];
     let mut next = vec![n; n];

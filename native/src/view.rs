@@ -1,7 +1,4 @@
-use super::{
-    Frame, Playback, Profile, State, Transition,
-    layout::{Theme, pages},
-};
+use super::{Frame, Playback, Profile, State, Theme, Transition, layout::pages, theme::TextArea};
 use rune::{
     Color, Cx, El, HasPopup, Icon, PopupItem, PopupMenu, PopupMenuStyle, ScrollSpec, SurfaceFit,
     TextStyle, Tx, col, el, icon, row, text, tok::motion,
@@ -132,19 +129,17 @@ fn slide(s: &State, f: Frame, w: f32, slot: &str) -> El {
 
 struct Move<'a> {
     other: &'a [super::layout::Line],
-    other_alignment: f32,
+    other_area: TextArea,
+    other_theme: Theme,
     amount: f32,
     drift: f32,
 }
 
-fn alignment(page: &super::library::Page, theme: Theme) -> f32 {
-    if !theme.plain() || page.boxes.len() > 10 {
-        0.5
-    } else if page.card {
-        1.
-    } else {
-        0.
-    }
+fn line_left(line: &super::layout::Line, theme: Theme, area: TextArea, size: f32) -> f32 {
+    line.x.unwrap_or_else(|| {
+        let width = rune_text::advance(&line.value, line.style(theme, size / line.size));
+        area.left + area.horizontal * (area.width - width)
+    })
 }
 
 fn draw_slide(
@@ -159,6 +154,15 @@ fn draw_slide(
     let scale = w / 1600.;
     let h = 900. * scale;
     let root = col().size(w, h).clip_soft(0.);
+    let illustrated = |root: El, paint: fn() -> rune::Pixels| {
+        let background = s.backgrounds[t as usize].get_or_init(paint);
+        root.child(
+            el().key(format!("{slot}-background"))
+                .absolute(0., 0.)
+                .size(w, h)
+                .pixels_fit(background, SurfaceFit::Fill),
+        )
+    };
     let mut screen = match t {
         Theme::Paper => root.linear_gradient(
             165f32.to_radians(),
@@ -168,60 +172,58 @@ fn draw_slide(
             165f32.to_radians(),
             [(0., c(0x141414)), (0.72, Color::BLACK)],
         ),
-        Theme::Advent => root.child(
-            el().key(format!("{slot}-sky"))
-                .absolute(0., 0.)
-                .size(w, h)
-                .pixels_fit(s.sky.get_or_init(super::advent::sky), SurfaceFit::Fill),
-        ),
         Theme::Contrast => root.fill(Color::BLACK),
+        Theme::Advent => illustrated(root, super::advent::sky),
+        Theme::Vine => illustrated(root, super::vine::background),
+        Theme::Paschal => illustrated(root, super::paschal::background),
+        Theme::Ember => illustrated(root, super::ember::background),
+        Theme::Parol => illustrated(root, super::parol::background),
+        Theme::Allo => illustrated(root, super::allo::background).child(
+            icon(&super::allo::DOVE, 134. * scale)
+                .color(c(0x287bc0))
+                .absolute(1385. * scale, 768. * scale),
+        ),
     };
     let layouts = pages(p, t, f.profile);
     let lines = &layouts[f.part].lines;
-    let align = alignment(p, t);
+    let area = t.area(p.card, p.boxes.len() > 10);
     for (i, line) in lines.iter().enumerate() {
         let mut y = line.y;
         let mut size = line.size;
         let mut offset = 0.;
-        if let Some(motion) = &movement {
+        // Let the song label fade in place, even when a title card shares its text.
+        if let Some(motion) = &movement
+            && !(p.song && !t.plain() && (line.heading || p.card))
+        {
             // Pair repeated lyrics in reading order so each occurrence moves independently.
-            let occurrence = lines[..i].iter().filter(|l| l.value == line.value).count();
-            let matched = motion
-                .other
-                .iter()
-                .filter(|l| l.value == line.value)
-                .nth(occurrence);
+            let same_role = |l: &&super::layout::Line| {
+                l.value == line.value && l.heading == line.heading && l.minor == line.minor
+            };
+            let occurrence = lines[..i].iter().filter(same_role).count();
+            let matched = motion.other.iter().filter(same_role).nth(occurrence);
             if let Some(target) = matched {
                 y += (target.y - y) * motion.amount;
                 size += (target.size - size) * motion.amount;
-                if let (Some(x), Some(to)) = (line.x, target.x) {
-                    offset = (to - x) * motion.amount;
-                } else if align != motion.other_alignment {
-                    let style = line.style(t, size / line.size);
-                    let space = 1424. - rune_text::advance(&line.value, style);
-                    offset = (motion.other_alignment - align) * motion.amount * space;
-                }
+                let from = line_left(line, t, area, line.size);
+                let to = line_left(target, motion.other_theme, motion.other_area, target.size);
+                offset = from + (to - from) * motion.amount - line_left(line, t, area, size);
             } else {
                 y += motion.drift * motion.amount;
             }
         }
-        let color = match t {
-            Theme::Paper => Color::BLACK,
-            Theme::Advent if line.heading || line.minor => c(GOLD),
-            _ => Color::WHITE,
-        };
+        let color = c(t.text_color(line.heading, line.minor, p.chorus));
         let mut band = row()
             .key(format!("{slot}-line-{i}"))
-            .absolute((line.x.unwrap_or(88.) + offset) * scale, y * scale)
+            .absolute((line.x.unwrap_or(area.left) + offset) * scale, y * scale)
             .w(if line.x.is_some() {
                 // Preserve authored lines even when the fixed canvas clips an overflow.
                 rune_text::advance(&line.value, line.style(t, scale * size / line.size)) + 2.
             } else {
-                1424. * scale
+                area.width * scale
             });
-        if line.x.is_none() && align == 0.5 {
+        if line.x.is_none() && area.horizontal == 0.5 {
             band = band.justify_center()
-        } else if line.x.is_none() && align == 1. {
+        } else if line.x.is_none() && area.horizontal == 1. {
             band = band.justify_end()
         }
         screen = screen.child(
@@ -302,7 +304,10 @@ fn projection(
             other: other.map_or(&[][..], |(f, _)| {
                 &other_layouts.as_ref().unwrap()[f.part].lines
             }),
-            other_alignment: other.map_or(0., |(f, p)| alignment(p, f.theme)),
+            other_area: other.map_or(frame.theme.area(false, false), |(f, p)| {
+                f.theme.area(p.card, p.boxes.len() > 10)
+            }),
+            other_theme: other.map_or(frame.theme, |(f, _)| f.theme),
             amount,
             drift,
         });
@@ -613,11 +618,7 @@ fn library_slide_text(s: &State, deck: usize, page: usize) -> El {
         .min_h(0.)
         .gap(12.)
         .scroll(ScrollSpec::default());
-    let heading = if p.heading.is_empty() && s.selected.theme.plain() {
-        &p.song_title
-    } else {
-        &p.heading
-    };
+    let heading = p.title();
     for (value, size, weight, color) in [
         (heading, 18., 500., WHITE),
         (&p.body, 17., 400., WHITE),
@@ -625,7 +626,7 @@ fn library_slide_text(s: &State, deck: usize, page: usize) -> El {
     ] {
         if !value.is_empty() {
             content = content.child(
-                text(value.clone())
+                text(value)
                     .font(TextStyle::new(size, weight).lh(size * 1.4))
                     .color(c(color))
                     .wrap()

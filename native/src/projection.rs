@@ -1,8 +1,4 @@
-use super::{
-    Deck, Transition,
-    layout::{Layout, Theme},
-    library,
-};
+use super::{Deck, Theme, Transition, layout::Layout, library};
 use serde_json::{Value, json};
 
 // Send only this displayed part, never the source deck or its private notes.
@@ -18,11 +14,7 @@ pub fn encode(
         .body
         .as_ref()
         .map_or_else(|| p.boxes.clone(), |text| vec![text.clone()]);
-    let heading = if p.heading.is_empty() && theme.plain() {
-        &p.song_title
-    } else {
-        &p.heading
-    };
+    let heading = p.title();
     json!({
         "id":d.id, "kind":d.kind, "title":d.title, "theme":theme.id(), "transition":transition.name(),
         "projection":part,
