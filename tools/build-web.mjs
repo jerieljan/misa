@@ -18,7 +18,8 @@ run('cargo', ['build', '--release', '--locked', '--target', 'wasm32-unknown-unkn
 const out = new URL('../dist/web/', import.meta.url)
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
-run('wasm-bindgen', ['--target', 'web', '--no-typescript', '--out-dir', fileURLToPath(out),
+// Function names are only needed for debugging. Omit this large section from the browser bundle.
+run('wasm-bindgen', ['--target', 'web', '--no-typescript', '--remove-name-section', '--out-dir', fileURLToPath(out),
   'target/wasm32-unknown-unknown/release/misa.wasm'])
 cpSync(new URL('../web/', import.meta.url), out, { recursive: true })
 

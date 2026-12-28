@@ -2,7 +2,10 @@ use super::{
     Frame, State,
     layout::{Theme, pages},
 };
-use rune::{Color, Cx, El, ScrollSpec, SurfaceFit, TextStyle, Tx, col, el, row, text, tok::motion};
+use rune::{
+    Color, Cx, El, Icon, ScrollSpec, SurfaceFit, TextStyle, Tx, col, el, icon, row, text,
+    tok::motion,
+};
 const INK: u32 = 0x10151d;
 const PANEL: u32 = 0x19212d;
 const RAISED: u32 = 0x293749;
@@ -25,6 +28,9 @@ fn button(id: &str, name: &str, action: impl Fn(&mut State) + 'static) -> El {
     })
 }
 fn control(id: &str, name: &str) -> El {
+    control_frame(id, name).child(label(name, 14., WHITE).truncate())
+}
+fn control_frame(id: &str, name: &str) -> El {
     row()
         .key(id.to_owned())
         .role("button")
@@ -38,7 +44,6 @@ fn control(id: &str, name: &str) -> El {
         .hover(c(0x40526b))
         .press(c(0x536883))
         .motion(motion::SNAPPY)
-        .child(label(name, 14., WHITE).truncate())
 }
 fn space() -> El {
     el().grow(1.)
@@ -138,8 +143,54 @@ pub fn audience(s: &State, cx: &mut Cx<State>) -> El {
     }
     root
 }
-fn library(s: &State, w: f32) -> El {
-    let mut filters = row().gap(4.);
+const ALL_ICON: Icon = Icon {
+    name: "library-all",
+    view: 24.,
+    body: r#"<path d="M4 5h16M4 12h16M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>"#,
+};
+const SONG_ICON: Icon = Icon {
+    name: "library-song",
+    view: 24.,
+    body: r#"<path d="M10 17V5l10-2v12M10 7l10-2M10 17c0 1.7-1.6 3-3.5 3S3 19 3 17.5 4.6 15 6.5 15H10m10 0c0 1.7-1.6 3-3.5 3S13 17 13 15.5 14.6 13 16.5 13H20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+const SERVICE_ICON: Icon = Icon {
+    name: "library-service",
+    view: 24.,
+    body: r#"<path d="M12 2v6M9 5h6M3 21v-7l9-6 9 6v7H3zm7 0v-4a2 2 0 0 1 4 0v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+const PRAYER_ICON: Icon = Icon {
+    name: "library-prayer",
+    view: 24.,
+    body: r#"<path d="M12 6v15M3 4h4a5 5 0 0 1 5 4 5 5 0 0 1 5-4h4v14h-4a5 5 0 0 0-5 3 5 5 0 0 0-5-3H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+const EVENT_ICON: Icon = Icon {
+    name: "library-event",
+    view: 24.,
+    body: r#"<path d="M8 3v4m8-4v4M4 10h16M4 5h16v15H4zM8 14h2m4 0h2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+
+fn kind_icon(kind: &str) -> &'static Icon {
+    match kind {
+        "song" => &SONG_ICON,
+        "service" => &SERVICE_ICON,
+        "prayer" => &PRAYER_ICON,
+        "event" => &EVENT_ICON,
+        _ => &ALL_ICON,
+    }
+}
+
+fn library_back() -> El {
+    button("close", "←  Back   Esc", |s| s.search = None).label("Back to presentation")
+}
+
+fn library(s: &State, w: f32, h: f32) -> El {
+    let wide = w >= 1200. && w >= h * 1.5;
+    let preview_width = if wide {
+        (w * 0.36).clamp(420., 720.)
+    } else {
+        (w * 0.49).max(w - 620.)
+    };
+    let mut filters = row().gap(4.).role("radiogroup").label("Presentation type");
     for (kind, name) in [
         ("", "All"),
         ("song", "Songs"),
@@ -147,22 +198,28 @@ fn library(s: &State, w: f32) -> El {
         ("prayer", "Prayers"),
         ("event", "Events"),
     ] {
-        filters = filters.child(
-            control(&format!("kind-{name}"), name)
-                .px(if w < 460. { 4. } else { 12. })
-                .on_press(move |s: &mut State, tx: &mut Tx| {
-                    s.kind = kind;
-                    s.search(s.input.text.to_string());
-                    tx.focus("query", false);
-                    super::reveal(s, tx)
-                })
-                .fill(c(if kind == s.kind { 0x206450 } else { RAISED })),
-        );
+        let filter = control_frame(&format!("kind-{name}"), name)
+            .px(if w < 460. { 4. } else { 8. })
+            .gap(4.)
+            .role("radio")
+            .checked(kind == s.kind)
+            .child(icon(kind_icon(kind), 15.).color(c(WHITE)))
+            .on_press(move |s: &mut State, tx: &mut Tx| {
+                s.kind = kind;
+                s.search(s.input.text.to_string());
+                tx.focus("query", false);
+                super::reveal(s, tx)
+            })
+            .fill(c(if kind == s.kind { 0x206450 } else { RAISED }));
+        filters = filters.child(if w < 340. {
+            filter.grow(1.)
+        } else {
+            filter.child(label(name, if w < 380. { 12. } else { 14. }, WHITE))
+        });
     }
     let panel = col()
-        .h_full()
+        .min_h(0.)
         .min_w(0.)
-        .grow(1.)
         .gap(6.)
         .padding(if w < 460. { 10. } else { 20. })
         .fill(c(PANEL))
@@ -187,10 +244,7 @@ fn library(s: &State, w: f32) -> El {
             if w < 460. {
                 format!("{} results", s.results.len())
             } else {
-                format!(
-                    "{} results      ↑ ↓  Select      Enter  Preview      Esc  Close",
-                    s.results.len()
-                )
+                format!("{} results     ↑ ↓ Select    Enter Open", s.results.len())
             },
             14.,
             MUTED,
@@ -203,32 +257,45 @@ fn library(s: &State, w: f32) -> El {
         .scroll(ScrollSpec::default());
     for (i, &(d, p)) in s.results.iter().enumerate() {
         let deck = &s.decks[d];
+        let selected = s.cursor == i;
         list = list.child(
-            col()
+            row()
                 .key(format!("result-{i}"))
                 .role("button")
                 .label(deck.title.clone())
                 .radius(6.)
                 .px(14.)
                 .h(58.)
-                .justify_center()
-                .gap(3.)
-                .fill(c(if s.cursor == i { RAISED } else { PANEL }))
-                .hover(c(RAISED))
-                .child(label(&deck.title, 17., WHITE).truncate())
+                .items_center()
+                .gap(12.)
+                .fill(c(if selected { RAISED } else { PANEL }))
+                .a11y_selected(selected)
+                .child(icon(kind_icon(&deck.kind), 20.).color(c(if selected {
+                    GOLD
+                } else {
+                    MUTED
+                })))
                 .child(
-                    label(
-                        format!(
-                            "{}   /   {}   ·   {}",
-                            deck.source,
-                            deck.pages[p].number,
-                            deck.pages[p].excerpt()
+                    col()
+                        .grow(1.)
+                        .min_w(0.)
+                        .gap(3.)
+                        .child(label(&deck.title, 17., WHITE).truncate())
+                        .child(
+                            label(
+                                format!(
+                                    "{}   /   {}   ·   {}",
+                                    deck.source,
+                                    deck.pages[p].number,
+                                    deck.pages[p].excerpt()
+                                ),
+                                13.,
+                                MUTED,
+                            )
+                            .truncate(),
                         ),
-                        13.,
-                        MUTED,
-                    )
-                    .truncate(),
                 )
+                .on_hover(move |s: &mut State| s.cursor = i)
                 .on_press(move |s: &mut State, tx: &mut Tx| {
                     s.open(d, p);
                     super::reveal(s, tx)
@@ -236,47 +303,109 @@ fn library(s: &State, w: f32) -> El {
         );
     }
     let panel = panel.child(list);
+    let Some(&(deck, page)) = s.results.get(s.cursor) else {
+        return panel.grow(1.);
+    };
+    let slide_text = library_slide_text(s, deck, page);
     if w < 820. {
-        return panel.min_h(0.);
+        return col()
+            .grow(1.)
+            .min_h(0.)
+            .gap(1.)
+            .child(panel.grow(1.))
+            .child(slide_text.h((h * 0.27).min(200.)));
     }
-    let width = w * 0.38;
-    let mut detail = col()
-        .h_full()
+    let preview_height = h * 0.58;
+    let slide_width = if wide {
+        preview_width - 40.
+    } else {
+        (preview_width - 40.).min((preview_height - 112.).max(64.) * 16. / 9.)
+    };
+    let preview = library_preview(s, deck, page, slide_width);
+    let layout = row().key("library").grow(1.).min_h(0.);
+    if wide {
+        layout
+            .child(panel.w((w * 0.34).clamp(425., 600.)))
+            .child(preview.w(preview_width))
+            .child(slide_text.grow(1.))
+    } else {
+        layout.child(panel.grow(1.)).child(
+            col()
+                .w(preview_width)
+                .min_h(0.)
+                .child(preview.h(preview_height))
+                .child(slide_text.grow(1.)),
+        )
+    }
+}
+
+fn library_slide_text(s: &State, deck: usize, page: usize) -> El {
+    let p = &s.decks[deck].pages[page];
+    let mut content = col()
+        .key(format!("slide-text-{deck}-{page}"))
+        .grow(1.)
         .min_h(0.)
-        .w(width + 40.)
-        .padding(20.)
-        .gap(14.)
+        .gap(12.)
         .scroll(ScrollSpec::default());
-    if let Some(&(deck, page)) = s.results.get(s.cursor) {
-        let f = Frame {
-            deck,
-            page,
-            part: 0,
-            ..s.selected
-        };
-        detail = detail
-            .child(label("Preview", 16., GOLD))
-            .child(slide(s, f, width, "result"))
-            .child(label(&s.decks[deck].title, 18., WHITE).wrap())
-            .child(button(
-                "open-result",
-                "Open in preview    Enter",
-                move |s| s.open(deck, page),
-            ));
+    let heading = if p.heading.is_empty() && s.selected.theme.plain() {
+        &p.song_title
+    } else {
+        &p.heading
+    };
+    for (value, size, weight, color) in [
+        (heading, 18., 500., WHITE),
+        (&p.body, 17., 400., WHITE),
+        (&p.footer, 14., 400., MUTED),
+    ] {
+        if !value.is_empty() {
+            content = content.child(
+                text(value.clone())
+                    .font(TextStyle::new(size, weight).lh(size * 1.4))
+                    .color(c(color))
+                    .wrap()
+                    .selectable(true),
+            );
+        }
     }
-    if let Some(&(d, _)) = s.results.get(s.cursor) {
-        let selected = &s.decks[d];
-        if !selected.group.is_empty()
-            && s.decks.iter().any(|v| {
-                v.id != selected.id && v.group == selected.group && v.kind == selected.kind
-            })
-        {
-            for (id, v) in s
-                .decks
-                .iter()
-                .enumerate()
-                .filter(|(_, v)| v.group == selected.group && v.kind == selected.kind)
-            {
+    if heading.is_empty() && p.body.is_empty() && p.footer.is_empty() {
+        content = content.child(label("This slide has no text.", 15., MUTED));
+    }
+    col()
+        .min_h(0.)
+        .min_w(0.)
+        .padding(16.)
+        .gap(10.)
+        .fill(c(PANEL))
+        .child(label(format!("Slide {} text", p.number), 15., GOLD))
+        .child(content)
+}
+
+fn library_preview(s: &State, deck: usize, page: usize, width: f32) -> El {
+    let f = Frame {
+        deck,
+        page,
+        part: 0,
+        ..s.selected
+    };
+    let mut detail = col()
+        .min_h(0.)
+        .padding(20.)
+        .gap(10.)
+        .scroll(ScrollSpec::default())
+        .child(label(&s.decks[deck].title, 18., WHITE).wrap())
+        .child(row().justify_center().child(slide(s, f, width, "result")))
+        .child(button("open-result", "Open in preview", move |s| {
+            s.open(deck, page)
+        }));
+    let selected = &s.decks[deck];
+    if !selected.group.is_empty() {
+        let versions = s
+            .decks
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.group == selected.group && v.kind == selected.kind);
+        if versions.clone().count() > 1 {
+            for (id, v) in versions {
                 detail = detail.child(button(
                     &format!("version-{id}"),
                     &format!(
@@ -297,12 +426,7 @@ fn library(s: &State, w: f32) -> El {
             "library-monitor",
         ));
     }
-    row()
-        .key("library")
-        .grow(1.)
-        .min_h(0.)
-        .child(panel)
-        .child(detail)
+    detail
 }
 
 pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
@@ -310,33 +434,35 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     let f = s.selected;
     let deck = s.deck();
     let p = &deck.pages[f.page];
+    let browsing = s.search.is_some();
+    if browsing {
+        cx.press_on_return();
+    }
     if w < 940. || h < 530. {
         return compact(s, w, h);
     }
-    let mut bar = row()
-        .h(66.)
-        .px(20.)
-        .items_center()
-        .gap(12.)
-        .fill(c(PANEL))
-        .child(label("✦  Misa", 21., GOLD))
-        .child(
-            control("find", "Library    /").on_press(|s: &mut State, tx: &mut Tx| {
-                s.search(String::new());
-                tx.focus_when_shown("query", false)
-            }),
-        );
+    let mut bar = row().h(66.).px(20.).items_center().gap(12.).fill(c(PANEL));
+    bar = if browsing {
+        bar.child(library_back()).child(label("Library", 21., GOLD))
+    } else {
+        bar.child(label("✦  Misa", 21., GOLD))
+            .child(
+                control("find", "Library    /").on_press(|s: &mut State, tx: &mut Tx| {
+                    s.search(String::new());
+                    tx.focus_when_shown("query", false)
+                }),
+            )
+    };
     #[cfg(target_arch = "wasm32")]
     {
         bar = bar.child(button("open-display", "Open display", |_| {
             super::web::open_display()
         }));
     }
-    if s.search.is_some() {
+    if browsing {
         bar = bar
             .child(space())
-            .child(button("blackout", "Black screen", State::blackout))
-            .child(button("close", "Close    Esc", |s| s.search = None));
+            .child(button("blackout", "Black screen", State::blackout));
     } else {
         bar = bar.child(label(&deck.title, 20., WHITE).truncate());
         if !deck.group.is_empty() {
@@ -364,8 +490,8 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
         bar = bar.child(themes(f.theme));
     }
     let root = col().w_full().h_full().fill(c(INK)).child(bar);
-    if s.search.is_some() {
-        return root.child(library(s, w));
+    if browsing {
+        return root.child(library(s, w, h - 66.));
     }
     let left = (w * 0.18).clamp(182., 310.);
     let right = (w * 0.23).clamp(226., 430.);
@@ -658,20 +784,22 @@ fn compact(s: &State, w: f32, h: f32) -> El {
     let f = s.selected;
     let d = s.deck();
     let p = &d.pages[f.page];
-    let mut header = row()
-        .items_center()
-        .gap(8.)
-        .child(label("✦ Misa", 17., GOLD))
-        .child(space());
+    let mut header = row().items_center().gap(8.);
     if s.search.is_some() {
-        header = header.child(button("close", "Close", |s| s.search = None));
+        header = header
+            .child(library_back())
+            .child(label("Library", 17., GOLD))
+            .child(space());
     } else {
-        header = header.child(
-            control("find", "Library").on_press(|s: &mut State, tx: &mut Tx| {
-                s.search(String::new());
-                tx.focus_when_shown("query", false)
-            }),
-        );
+        header = header
+            .child(label("✦ Misa", 17., GOLD))
+            .child(space())
+            .child(
+                control("find", "Library").on_press(|s: &mut State, tx: &mut Tx| {
+                    s.search(String::new());
+                    tx.focus_when_shown("query", false)
+                }),
+            );
         #[cfg(target_arch = "wasm32")]
         {
             header = header.child(button("open-display", "Display", |_| {
@@ -688,7 +816,7 @@ fn compact(s: &State, w: f32, h: f32) -> El {
         .fill(c(INK))
         .child(header);
     if s.search.is_some() {
-        return root.child(library(s, w - 20.));
+        return root.child(library(s, w - 20., (h - 66.).max(0.)));
     }
     let width = (w - 20.).min((h - 226.).max(64.) * 16. / 9.).max(1.);
     let mut actions = row()

@@ -9,6 +9,7 @@ import { loadDecks } from './tools/catalog.mjs'
 
 const dev = process.argv.includes('--dev')
 const lan = !dev && process.argv.includes('--lan')
+const react = process.argv.includes('--react')
 const port = Number(process.env.PORT || 5173)
 const clients = new Map<ServerResponse, boolean>()
 let frame = 'null'
@@ -74,7 +75,8 @@ const serve = dev
         server: { middlewareMode: true, hmr: { server }, fs: { allow: [process.cwd()] } },
       })
     ).middlewares
-  : sirv(process.argv.includes('--react') ? 'dist/live' : 'dist/web', { single: true, gzip: true })
+  // Read Rune asset sizes at request time so a rebuild cannot leave stale Content-Length headers.
+  : sirv(react ? 'dist/live' : 'dist/web', { single: true, gzip: true, dev: !react })
 
 server.on('request', async (req, res) => {
   const path = req.url?.split('?')[0]

@@ -267,7 +267,7 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
     if s.search.is_some() {
         match &e.key {
             Key::Escape => s.search = None,
-            Key::Enter => {
+            Key::Enter if matches!(tx.focused(), None | Some("query")) => {
                 if let Some(&(d, p)) = s.results.get(s.cursor) {
                     s.open(d, p)
                 }
