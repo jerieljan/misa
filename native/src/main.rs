@@ -72,6 +72,29 @@ struct Outgoing {
     remote: Option<Deck>,
     effect: Transition,
     started: std::cell::OnceCell<i64>,
+    // The slider can change again before the previous resize has settled.
+    interrupted: Vec<layout::Line>,
+    displayed: std::cell::RefCell<Vec<layout::Line>>,
+}
+
+impl Outgoing {
+    fn new(
+        frame: Option<Frame>,
+        remote: Option<Deck>,
+        effect: Transition,
+        previous: Option<Self>,
+    ) -> Self {
+        Self {
+            frame,
+            remote,
+            effect,
+            started: Default::default(),
+            interrupted: previous
+                .map(|old| old.displayed.into_inner())
+                .unwrap_or_default(),
+            displayed: Default::default(),
+        }
+    }
 }
 
 // A server snapshot remains independent of the searchable library, even after a rebuild.
@@ -196,11 +219,13 @@ impl State {
         if frame == self.selected {
             return;
         }
-        self.preview_outgoing = (self.transition != Transition::None).then(|| Outgoing {
-            frame: Some(self.selected),
-            remote: None,
-            effect: self.transition,
-            started: Default::default(),
+        self.preview_outgoing = (self.transition != Transition::None).then(|| {
+            Outgoing::new(
+                Some(self.selected),
+                None,
+                self.transition,
+                self.preview_outgoing.take(),
+            )
         });
         self.selected = frame;
     }
@@ -223,14 +248,15 @@ impl State {
         self.follow_or_pause();
     }
     fn show(&mut self, frame: Option<Frame>, remote: Option<Deck>, effect: Transition) {
-        self.live_outgoing = (effect != Transition::None
-            && (self.live != frame || remote.is_some()))
-        .then(|| Outgoing {
-            frame: self.live,
-            remote: self.remote.take(),
-            effect,
-            started: Default::default(),
-        });
+        self.live_outgoing =
+            (effect != Transition::None && (self.live != frame || remote.is_some())).then(|| {
+                Outgoing::new(
+                    self.live,
+                    self.remote.take(),
+                    effect,
+                    self.live_outgoing.take(),
+                )
+            });
         self.remote = remote;
         self.live = frame;
     }
@@ -261,16 +287,11 @@ impl State {
         self.publish();
     }
     fn publish(&mut self) {
-        self.publish_with(self.transition);
-    }
-    fn publish_with(&mut self, effect: Transition) {
         if self.audience_open && !self.deck().pages[self.selected.page].hidden {
             #[cfg(target_arch = "wasm32")]
-            web::publish(self, effect);
+            web::publish(self);
             #[cfg(not(target_arch = "wasm32"))]
-            {
-                self.show(Some(self.selected), None, effect);
-            }
+            self.show(Some(self.selected), None, self.transition);
             if self.playback == Playback::Preview {
                 self.playback = Playback::Live;
             }
@@ -315,14 +336,12 @@ impl State {
         if profile == self.selected.profile {
             return;
         }
-        self.preview_outgoing = None;
-        self.selected.profile = profile;
-        self.selected.part = 0;
-        if self.playback == Playback::Locked {
-            self.publish_with(Transition::None);
-        } else {
-            self.pause();
-        }
+        self.select(Frame {
+            profile,
+            part: 0,
+            ..self.selected
+        });
+        self.follow_or_pause();
     }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {

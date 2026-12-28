@@ -1,4 +1,9 @@
-use super::{Frame, Playback, Profile, State, Theme, Transition, layout::pages, theme::TextArea};
+use super::{
+    Frame, Outgoing, Playback, Profile, State, Theme, Transition,
+    layout::{Layout, Line, pages},
+    library::Page,
+    theme::TextArea,
+};
 use rune::{
     Color, Cx, El, HasPopup, Icon, PopupItem, PopupMenu, PopupMenuStyle, ScrollSpec, SurfaceFit,
     TextStyle, Tx, col, el, icon, row, text, tok::motion,
@@ -47,7 +52,7 @@ fn space() -> El {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn fit(p: &super::library::Page, t: Theme, profile: Profile) -> (f32, usize) {
+pub fn fit(p: &Page, t: Theme, profile: Profile) -> (f32, usize) {
     let layouts = pages(p, t, profile);
     (
         layouts.iter().map(|l| l.size).fold(f32::MAX, f32::min),
@@ -123,19 +128,20 @@ fn position(f: Frame, d: &super::Deck) -> String {
     }
 }
 fn slide(s: &State, f: Frame, w: f32, slot: &str) -> El {
-    let page = &s.frame_deck(f).pages[f.page];
-    draw_slide(s, page, f, w, slot, None)
+    let layer = Layer::new(s.frame_deck(f), f, &[]);
+    draw_slide(s, &layer, layer.lines(), w, slot, None)
 }
 
 struct Move<'a> {
-    other: &'a [super::layout::Line],
+    other: &'a [Line],
     other_area: TextArea,
     other_theme: Theme,
     amount: f32,
-    drift: f32,
+    drift: Option<f32>,
+    other_size: Option<f32>,
 }
 
-fn line_left(line: &super::layout::Line, theme: Theme, area: TextArea, size: f32) -> f32 {
+fn line_left(line: &Line, theme: Theme, area: TextArea, size: f32) -> f32 {
     line.x.unwrap_or_else(|| {
         let width = rune_text::advance(&line.value, line.style(theme, size / line.size));
         area.left + area.horizontal * (area.width - width)
@@ -144,13 +150,13 @@ fn line_left(line: &super::layout::Line, theme: Theme, area: TextArea, size: f32
 
 fn draw_slide(
     s: &State,
-    p: &super::library::Page,
-    f: Frame,
+    layer: &Layer,
+    lines: &[Line],
     w: f32,
     slot: &str,
     movement: Option<Move<'_>>,
 ) -> El {
-    let t = f.theme;
+    let t = layer.frame.theme;
     let scale = w / 1600.;
     let h = 900. * scale;
     let root = col().size(w, h).clip_soft(0.);
@@ -184,34 +190,57 @@ fn draw_slide(
                 .absolute(1385. * scale, 768. * scale),
         ),
     };
-    let layouts = pages(p, t, f.profile);
-    let lines = &layouts[f.part].lines;
-    let area = t.area(p.card, p.boxes.len() > 10);
+    let area = layer.area();
     for (i, line) in lines.iter().enumerate() {
         let mut y = line.y;
         let mut size = line.size;
         let mut offset = 0.;
-        // Let the song label fade in place, even when a title card shares its text.
-        if let Some(motion) = &movement
-            && !(p.song && !t.plain() && (line.heading || p.card))
-        {
-            // Pair repeated lyrics in reading order so each occurrence moves independently.
-            let same_role = |l: &&super::layout::Line| {
-                l.value == line.value && l.heading == line.heading && l.minor == line.minor
-            };
-            let occurrence = lines[..i].iter().filter(same_role).count();
-            let matched = motion.other.iter().filter(same_role).nth(occurrence);
-            if let Some(target) = matched {
-                y += (target.y - y) * motion.amount;
-                size += (target.size - size) * motion.amount;
-                let from = line_left(line, t, area, line.size);
-                let to = line_left(target, motion.other_theme, motion.other_area, target.size);
-                offset = from + (to - from) * motion.amount - line_left(line, t, area, size);
+        if let Some(motion) = &movement {
+            // Pair repeated lines in reading order, including a song title moving
+            // from its title card to the bottom of the first verse.
+            let same_text = |l: &&Line| l.value == line.value;
+            let occurrence = lines[..i].iter().filter(same_text).count();
+            // When a resize changes line breaks, fade or wipe each text block
+            // as a unit. Moving just one shared line can run it into its neighbor.
+            let rewrapped = motion.other_size.is_some()
+                && motion.other_theme == t
+                && motion.drift.is_none()
+                && line.x.is_none()
+                && !line.heading
+                && !line.minor;
+            let matched = if rewrapped {
+                None
             } else {
-                y += motion.drift * motion.amount;
+                motion.other.iter().filter(same_text).nth(occurrence)
+            };
+            if let Some(target) = matched {
+                // Crossfade and wipe keep their own treatment of position-only
+                // changes. When scaling, both layers must agree on the baseline.
+                if motion.drift.is_some() || target.size != line.size {
+                    y += (target.y - y) * motion.amount;
+                    size += (target.size - size) * motion.amount;
+                    let from = line_left(line, t, area, line.size);
+                    let to = line_left(target, motion.other_theme, motion.other_area, target.size);
+                    offset = from + (to - from) * motion.amount - line_left(line, t, area, size);
+                }
+            } else {
+                // A new wrap can leave no matching lines. Grow the larger layout
+                // from the smaller size, keeping the smaller layout within bounds.
+                if let Some(other_size) = motion.other_size
+                    && line.x.is_none()
+                    && !line.heading
+                    && !line.minor
+                    && other_size < size
+                {
+                    let anchor = area.top + area.height * area.vertical;
+                    let ratio = 1. + (other_size / size - 1.) * motion.amount;
+                    y = anchor + (y - anchor) * ratio;
+                    size *= ratio;
+                }
+                y += motion.drift.unwrap_or(0.) * motion.amount;
             }
         }
-        let color = c(t.text_color(line.heading, line.minor, p.chorus));
+        let color = c(t.text_color(line.heading, line.minor, layer.page.chorus));
         let mut band = row()
             .key(format!("{slot}-line-{i}"))
             .absolute((line.x.unwrap_or(area.left) + offset) * scale, y * scale)
@@ -251,13 +280,93 @@ fn preview(s: &State, cx: &Cx<State>, width: f32) -> El {
     .expect("Preview always has a slide")
 }
 
+// Resolve each end once. A remote display keeps the old and new public
+// pages in separate decks, even though their frame indices are identical.
+struct Layer<'a> {
+    deck: &'a str,
+    page: &'a Page,
+    frame: Frame,
+    layouts: std::rc::Rc<Vec<Layout>>,
+    interrupted: &'a [Line],
+}
+
+impl<'a> Layer<'a> {
+    fn new(deck: &'a super::Deck, frame: Frame, interrupted: &'a [Line]) -> Self {
+        let page = &deck.pages[frame.page];
+        Self {
+            deck: &deck.id,
+            page,
+            frame,
+            layouts: pages(page, frame.theme, frame.profile),
+            interrupted,
+        }
+    }
+
+    fn layout(&self) -> &Layout {
+        &self.layouts[self.frame.part]
+    }
+
+    fn lines(&self) -> &[Line] {
+        if self.interrupted.is_empty() {
+            &self.layout().lines
+        } else {
+            self.interrupted
+        }
+    }
+
+    fn area(&self) -> TextArea {
+        self.frame
+            .theme
+            .area(self.page.card, self.page.boxes.len() > 10)
+    }
+}
+
+impl Outgoing {
+    // When only the size and spacing change, a single layer keeps glyphs sharp.
+    // The last drawn positions become the starting point if the slider moves again.
+    fn resize(
+        &self,
+        start: &[Line],
+        end: &[Line],
+        elapsed: i64,
+        eased: f32,
+    ) -> Option<std::cell::RefMut<'_, Vec<Line>>> {
+        if start.len() != end.len()
+            || !start.iter().zip(end).all(|(a, b)| {
+                a.value == b.value
+                    && a.x == b.x
+                    && a.weight == b.weight
+                    && a.heading == b.heading
+                    && a.minor == b.minor
+            })
+        {
+            return None;
+        }
+        let amount = if self.interrupted.is_empty() {
+            eased
+        } else {
+            // Avoid restarting a slow ease-in at each slider tick.
+            1. - (1. - elapsed as f32 / 150.).max(0.).powi(3)
+        };
+        let mut displayed = self.displayed.borrow_mut();
+        if displayed.is_empty() {
+            displayed.extend_from_slice(end);
+        }
+        for ((a, b), line) in start.iter().zip(end).zip(displayed.iter_mut()) {
+            line.size = a.size + (b.size - a.size) * amount;
+            line.y = a.y + (b.y - a.y) * amount;
+        }
+        Some(displayed)
+    }
+}
+
 fn projection(
     s: &State,
     cx: &Cx<State>,
     f: Option<Frame>,
     width: f32,
     slot: &'static str,
-    outgoing: Option<&super::Outgoing>,
+    outgoing: Option<&Outgoing>,
 ) -> Option<El> {
     // Only the slide effect should animate these layers, even on button-driven commits.
     let surface = || {
@@ -280,41 +389,47 @@ fn projection(
         Transition::MagicMove => 450,
     };
     if elapsed < 0 || elapsed >= duration {
+        old.displayed.borrow_mut().clear();
         return still();
     }
     cx.wake_at_unix(now + 10);
     let progress = elapsed as f32 / duration as f32;
     let eased = progress * progress * (3. - 2. * progress);
-    // A missing frame is an opaque black layer with no matching lines for Magic Move.
     let from = old.frame.map(|frame| {
-        let deck = old.remote.as_ref().unwrap_or_else(|| s.frame_deck(frame));
-        (frame, &deck.pages[frame.page])
+        Layer::new(
+            old.remote.as_ref().unwrap_or_else(|| s.frame_deck(frame)),
+            frame,
+            &old.interrupted,
+        )
     });
-    let to = f.map(|frame| (frame, &s.frame_deck(frame).pages[frame.page]));
-    let layer = |current: Option<(Frame, &super::library::Page)>,
-                 other: Option<(Frame, &super::library::Page)>,
-                 key: &str,
-                 amount,
-                 drift| {
-        let Some((frame, page)) = current else {
+    let to = f.map(|frame| Layer::new(s.frame_deck(frame), frame, &[]));
+    let pair = from.as_ref().zip(to.as_ref());
+    let same_slide = pair.is_some_and(|(a, b)| a.deck == b.deck && a.page.number == b.page.number);
+    if let Some((a, b)) = pair
+        && same_slide
+        && a.frame.theme == b.frame.theme
+        && let Some(lines) = old.resize(a.lines(), b.lines(), elapsed, eased)
+    {
+        return Some(surface().child(draw_slide(s, b, &lines, width, slot, None)));
+    }
+
+    let layer = |current: Option<&Layer>, other: Option<&Layer>, key: &str, amount, drift| {
+        let Some(current) = current else {
             return el().size(width, width * 9. / 16.).fill(Color::BLACK);
         };
-        let other_layouts = other.map(|(f, p)| pages(p, f.theme, f.profile));
-        let movement = (old.effect == Transition::MagicMove).then(|| Move {
-            other: other.map_or(&[][..], |(f, _)| {
-                &other_layouts.as_ref().unwrap()[f.part].lines
-            }),
-            other_area: other.map_or(frame.theme.area(false, false), |(f, p)| {
-                f.theme.area(p.card, p.boxes.len() > 10)
-            }),
-            other_theme: other.map_or(frame.theme, |(f, _)| f.theme),
+        let movement = Move {
+            other: other.map_or(&[][..], Layer::lines),
+            other_size: other.filter(|_| same_slide).map(|l| l.layout().size),
+            other_area: other.unwrap_or(current).area(),
+            other_theme: other.unwrap_or(current).frame.theme,
             amount,
-            drift,
-        });
-        draw_slide(s, page, frame, width, key, movement)
+            drift: (old.effect == Transition::MagicMove).then_some(drift),
+        };
+        draw_slide(s, current, current.lines(), width, key, Some(movement))
     };
-    let outgoing = layer(from, to, &format!("{slot}-previous"), eased, -48.);
-    let incoming = layer(to, from, slot, 1. - eased, 48.);
+    let previous = format!("{slot}-previous");
+    let outgoing = layer(from.as_ref(), to.as_ref(), &previous, eased, -48.);
+    let incoming = layer(to.as_ref(), from.as_ref(), slot, 1. - eased, 48.);
     let incoming = if old.effect == Transition::Wipe {
         // Sweep a soft edge entirely past both ends of the slide.
         let feather = 0.30;

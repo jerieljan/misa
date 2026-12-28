@@ -54,12 +54,15 @@ fn parse(data: &str) -> Vec<Deck> {
     library::parse(values)
 }
 
-pub fn publish(s: &State, effect: Transition) {
+pub fn publish(s: &State) {
     let d = s.deck();
     let f = s.selected;
     let p = &d.pages[f.page];
     let layouts = super::layout::pages(p, f.theme, f.profile);
-    send(&super::projection::encode(d, p, f.theme, effect, f.part, &layouts[f.part]).to_string());
+    send(
+        &super::projection::encode(d, p, f.theme, s.transition, f.part, &layouts[f.part])
+            .to_string(),
+    );
 }
 
 pub fn blackout(effect: Transition) {
