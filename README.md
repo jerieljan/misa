@@ -34,6 +34,16 @@ bun run lan
 5. By default, opening another presentation, switching versions, changing themes or returning to a service freezes the output. Select the blue **Freeze** button or press **F** to resume. Open a service before a song to save your place.
 6. For immediate switches, choose **Follow** while live or frozen. From Frozen, this immediately shows the selected visible slide. Clicking a Library result or pressing Enter now sends it to the audience. Hovering and moving through results with the arrow keys stay private. Hidden slides also stay private. Choose **Follow** again to return to Live, or **Freeze** to hold the current slide.
 
+### Navigate Mass and New Roman Missal
+
+Click the title to switch between [Mass](presentations/service/mass/index.md) and [New Roman Missal](presentations/service/new-roman-missal/index.md). Each keeps its place during the session. Expand a group in the outline and choose a section. **[** and **]** move between sections. Section jumps land on the first visible content slide. Arrow keys still include the black pauses.
+
+Press **S** to search this collection by section or words on a slide. Press **/** from the presenter to search the whole library. **Show skipped** reveals alternatives for private review. A section jump while live works like a slide change. Freeze first to preview privately.
+
+Choose **Ink** for the original service designs or **Contrast** for white text on black. The image-only poster keeps its artwork. The other themes apply their regular text layouts. See [editing collections](FORMAT.md#edit-a-collection) for weekly changes and local artwork.
+
+### Presentation settings
+
 Use the transition menu beside the theme picker to change how the audience sees the next slide. **None** switches instantly and is the default. **Crossfade** blends slides together. **Gradient wipe** reveals the new slide from top to bottom with a soft edge. **Magic Move** moves and resizes matching lines while fading other text in and out. Only **Magic Move** moves a song title from its title card to the verse. Readability adjustments still animate with any transition enabled. The selected transition also applies when you press **Start** from black or **Stop** to return to black.
 
 Choose **Aa** next to the theme to set readability. Start with **Small TV**, **Large TV**, **Projector** (default) or **Large venue**. Adjust the preferred and maximum line counts, text size and minimum size. Misa saves the settings on this device. For mixed screens, choose settings that work on the hardest screen to read. Changing settings follows the same Freeze and Follow rules as switching themes.
@@ -81,7 +91,7 @@ The bundler replaces `Viewer.html` each time.
 
 [Browse editable presentations](dist/INDEX.md) · [Review migration issues](library/REVIEW.md) · [Song replacements and retained arrangements](library/SONG-CLEANUP.md)
 
-Edit the Markdown files in `presentations/`. The browse page updates when you build. Start with [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) for named sections or [Mass](presentations/service/mass-key-ab734e1a.md) for a service.
+Edit the Markdown files in `presentations/`. The browse page updates when you build. Start with [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) for named sections or [Mass](presentations/service/mass/index.md) for a service.
 
 Git tracks the editable Markdown, viewer source, themes, tools and the [migration records](IMPORT.md) in `library/`. The generated `dist/` folder and `Viewer.html` stay local.
 

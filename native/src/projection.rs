@@ -19,7 +19,7 @@ pub fn encode(
         "id":d.id, "kind":d.kind, "title":d.title, "theme":theme.id(), "transition":transition.name(),
         "projection":part,
         "page":{
-            "slide":p.number, "part":index+1, "heading":heading,
+            "design":p.design, "accent":p.accent, "slide":p.number, "part":index+1, "heading":heading,
             "type":if p.card{"card"}else{"text"},
             "chorus":p.chorus, "omittedMedia":p.media,
             "boxes":boxes.iter().map(|b|b.split('\n').collect::<Vec<_>>()).collect::<Vec<_>>(),

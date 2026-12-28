@@ -75,7 +75,10 @@ impl Layout {
             .filter(|l| !l.heading && !l.minor && !l.value.trim().is_empty())
     }
     pub fn warning(&self, p: &Page, profile: Profile) -> Option<&'static str> {
-        if !p.intentional_blank && self.lines.iter().all(|l| l.value.trim().is_empty()) {
+        if !p.intentional_blank
+            && p.design != "poster"
+            && self.lines.iter().all(|l| l.value.trim().is_empty())
+        {
             return Some("Empty page");
         }
         if !self.fits {
@@ -111,7 +114,7 @@ pub fn pages(p: &Page, theme: Theme, profile: Profile) -> Rc<Vec<Layout>> {
     if let Some(projected) = &p.projected {
         return projected.clone();
     }
-    let key = if theme == Theme::Ink {
+    let key = if theme == Theme::Ink && p.design.is_empty() {
         Theme::Paper
     } else {
         theme
@@ -129,7 +132,12 @@ pub fn pages(p: &Page, theme: Theme, profile: Profile) -> Rc<Vec<Layout>> {
 }
 // Keep authored breaks. Within each line, find the narrowest measure that
 // preserves its line count so the last word rarely sits on its own.
-fn balanced(value: &str, style: TextStyle, width: f32, phrases: bool) -> Vec<(&str, f32)> {
+pub(crate) fn balanced(
+    value: &str,
+    style: TextStyle,
+    width: f32,
+    phrases: bool,
+) -> Vec<(&str, f32)> {
     let mut result = Vec::new();
     for line in value.lines() {
         if line.trim().is_empty() {
@@ -607,6 +615,9 @@ fn flow(p: &Page, t: Theme, profile: Profile, size: f32) -> Option<Vec<Layout>> 
 }
 
 fn paginate(p: &Page, t: Theme, profile: Profile) -> Vec<Layout> {
+    if crate::service::active(p, t) {
+        return vec![crate::service::measure(p, t)];
+    }
     match p.mode {
         Mode::Fixed => return vec![fixed(p, t)],
         Mode::Auto => return automatic(p, t),

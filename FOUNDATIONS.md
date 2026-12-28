@@ -17,6 +17,12 @@ The goal is to keep parish presentations readable, searchable and editable even 
 | Keep appearance in shared themes | A single style change can affect hundreds of presentations. Preserve meaningful text breaks and labels in the content. Keep fonts, colors and backgrounds in the viewer. |
 | Support offline use | The build produces one HTML file that runs locally. Opening it during a service requires no server, account or network connection. |
 
+### Collections and future setlists
+
+A collection owns its section files and compiles into one presentation. Use the collection ID and a local section ID to refer to a specific part. Titles, group labels and slide numbers can change. The browser uses the section ID and the slide offset within it to restore a position after a library edit.
+
+A future On Deck setlist can store an ordered list of presentation IDs with optional section IDs. This keeps song versions explicit, allows repeated entries and lets search work independently of the running order. Saving and loading setlists across restarts remains future work.
+
 ### Decide whether to edit, repeat or create a variation
 
 - **Correcting a typo in the same arrangement** — Edit the existing file. Git keeps the earlier wording.
@@ -48,7 +54,7 @@ The HTML file contains every deck, including hidden slides and presenter notes. 
 
 ## Playback and layout
 
-The most recently opened `service` is the return destination. For example, open [New Roman Missal](presentations/service/new-roman-missal-key-c023d6ed.md), advance to a reading, leave full screen and open a song. Choose **Return to New Roman Missal** in the library to resume. Opening another service changes the destination. Reloading clears saved positions.
+The most recently opened `service` is the return destination. For example, open [New Roman Missal](presentations/service/new-roman-missal/index.md), advance to a reading, leave full screen and open a song. Choose **Return to New Roman Missal** in the library to resume. Opening another service changes the destination. Reloading clears saved positions.
 
 Three numbers can describe different things during migration.
 

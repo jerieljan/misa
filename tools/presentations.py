@@ -100,14 +100,52 @@ def page(lines, defaults):
     return {**attrs, "boxes": boxes}
 
 
-def compile_text(text):
+def collection(meta, defaults, root):
+    entries = meta.get("sections")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("A collection needs an ordered list of sections")
+    slides, seen = [], set()
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) - {"id", "title", "group", "design", "accent"}:
+            raise ValueError(f"Invalid section: {entry}")
+        uid = entry.get("id")
+        if not isinstance(uid, str) or not ID.fullmatch(uid) or uid in seen:
+            raise ValueError(f"Missing, invalid or duplicate section id: {uid}")
+        seen.add(uid)
+        for field in ("title", "group"):
+            if not isinstance(entry.get(field), str) or not entry[field].strip():
+                raise ValueError(f"{uid} needs a {field}")
+        path = root / "sections" / f"{uid}.md"
+        attrs = {**defaults, **{k: entry[k] for k in ("design", "accent") if k in entry}}
+        for chunk in path.read_text(encoding="utf8").split("\n---\n"):
+            try:
+                item = page(chunk.splitlines(), attrs)
+                if item.get("design", "") not in ("", "black", "welcome", "celebration",
+                        "readings", "response", "acclamation", "prayer-title", "prayer",
+                        "notice", "products", "poster", "missal", "dialogue"):
+                    raise ValueError("Unknown service design")
+                count = {"black": 0, "dialogue": 2, "welcome": 2, "response": 2, "readings": 2,
+                         "acclamation": 2, "products": 3, "poster": 1}.get(item.get("design"))
+                if count is not None and len(item["boxes"]) != count:
+                    raise ValueError(f"{item['design']} needs {count} text boxes")
+                accent = item.get("accent", "#8433C9")
+                if not isinstance(accent, str) or not re.fullmatch("#[0-9a-fA-F]{6}", accent):
+                    raise ValueError("Expected a six-digit hex accent")
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}") from exc
+            slides.append(dict(item, slide=len(slides)+1, sectionId=uid,
+                               sectionName=entry["title"], sectionGroup=entry["group"]))
+    return {**meta, "slides": slides}
+
+
+def compile_text(text, path=None):
     lines = text.split("\n")
     if not lines or lines[0] != "---":
         raise ValueError("Missing YAML header")
     end = lines.index("---", 1)
     meta = yaml.load("\n".join(lines[1:end]), Loader=Loader)
-    if not isinstance(meta, dict) or meta.get("format") != "presentation/1":
-        raise ValueError("Expected format presentation/1")
+    if not isinstance(meta, dict) or meta.get("format") not in ("presentation/1", "collection/1"):
+        raise ValueError("Expected format presentation/1 or collection/1")
     for key in ("id", "title", "kind"):
         if not isinstance(meta.get(key), str) or not meta[key].strip():
             raise ValueError(f"Missing or invalid {key}")
@@ -124,6 +162,10 @@ def compile_text(text):
     defaults = meta.pop("defaults", {})
     if not isinstance(defaults, dict):
         raise ValueError("defaults must be a mapping")
+    if meta["format"] == "collection/1":
+        if not path or path.name != "index.md" or trim(lines[end+1:]):
+            raise ValueError("A collection needs a header-only index.md")
+        return collection(meta, defaults, path.parent)
     sections = {}
     name = None
     current = []
@@ -256,7 +298,7 @@ def browse(root, out, catalog):
     from urllib.parse import quote
     base = Path(relpath(root.resolve(), out.resolve()))
     lines = ["# Editable presentations", "",
-             "Each link opens a full Markdown file. The preferred arrangement appears first "
+             "Each link opens a presentation or a collection index. The preferred arrangement appears first "
              "in each reviewed song group.", ""]
     for kind in sorted({r["kind"] for r in catalog}):
         lines.extend([f"## {kind.title()}", ""])
@@ -277,9 +319,14 @@ def browse(root, out, catalog):
 
 def build(root, out):
     docs, catalog = {}, []
-    for path in sorted(root.rglob("*.md")):
+    fragments = set()
+    for path in sorted(root.rglob("*.md"), key=lambda p: (p.name != "index.md", p)):
+        if path in fragments:
+            continue
         try:
-            doc = compile_text(path.read_text(encoding="utf8"))
+            doc = compile_text(path.read_text(encoding="utf8"), path)
+            if doc["format"] == "collection/1":
+                fragments.update(path.parent / "sections" / (s["id"] + ".md") for s in doc["sections"])
             uid = doc["id"]
             if uid in docs:
                 raise ValueError(f"Duplicate id {uid}")
@@ -313,7 +360,8 @@ def build(root, out):
         doc = docs[uid]
         terms = [doc["title"], doc.get("use", ""), *doc.get("aliases", []), *doc.get("tags", [])]
         for slide in doc["slides"]:
-            terms.extend([slide.get("heading", ""), slide["sectionName"] or "", slide.get("use", "")])
+            terms.extend([slide.get("heading", ""), slide["sectionName"] or "", slide.get("use", ""),
+                          slide.get("sectionGroup", "")])
             terms.extend(line for box in slide["boxes"] for line in box)
         for word in sorted(set(fold(" ".join(terms)).split())):
             index[word].append(uid)

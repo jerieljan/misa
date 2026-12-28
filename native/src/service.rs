@@ -1,0 +1,217 @@
+// Collection designs share one measured canvas across thumbnails and projection.
+use crate::{
+    State, Theme,
+    layout::{Layout, Line, balanced},
+    library::Page,
+};
+use rune::{Color, El, Pixels, SurfaceFit, el};
+
+const CHURCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/church.jpg"));
+const CHAPEL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/chapel.jpg"));
+const PRODUCTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/products.jpg"));
+const POSTER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/poster.jpg"));
+
+pub fn missing(design: &str) -> bool {
+    match design {
+        "poster" => POSTER.is_empty(),
+        "products" => PRODUCTS.is_empty(),
+        "prayer-title" => CHAPEL.is_empty(),
+        "welcome" | "celebration" | "response" | "readings" | "acclamation" => CHURCH.is_empty(),
+        _ => false,
+    }
+}
+
+pub fn active(p: &Page, t: Theme) -> bool {
+    !p.design.is_empty()
+        && (matches!(t, Theme::Ink | Theme::Contrast)
+            || matches!(p.design.as_str(), "poster" | "black"))
+}
+
+// Fit each block in its own rectangle. Footer labels and responses never compete
+// for space, and long translations retain their authored page boundaries.
+pub fn measure(p: &Page, t: Theme) -> Layout {
+    let mut layout = Layout {
+        lines: vec![],
+        size: 120.,
+        body: None,
+        fits: true,
+    };
+    let mut block = |text: &str,
+                     [x, y, w, h]: [f32; 4],
+                     mut size: f32,
+                     weight: f32,
+                     align: f32,
+                     minor: bool| {
+        if text.is_empty() {
+            return;
+        }
+        loop {
+            let line = Line {
+                x: Some(x),
+                y,
+                value: String::new(),
+                size,
+                weight,
+                heading: false,
+                minor,
+            };
+            let rows = balanced(text, line.style(t, 1.), w, true);
+            let leading = size * 1.14;
+            let height = rows.len() as f32 * leading;
+            let fits = height <= h && rows.iter().all(|(_, width)| *width <= w + 0.5);
+            if fits || size <= 16. {
+                layout.fits &= fits;
+                if !minor {
+                    layout.size = layout.size.min(size);
+                }
+                for (i, (value, width)) in rows.into_iter().enumerate() {
+                    layout.lines.push(Line {
+                        value: value.into(),
+                        x: Some(x + (w - width) * align),
+                        y: y + (h - height) / 2. + i as f32 * leading,
+                        ..line
+                    });
+                }
+                break;
+            }
+            size -= 2.;
+        }
+    };
+    let b = |i: usize| p.boxes.get(i).map(String::as_str).unwrap_or("");
+    match p.design.as_str() {
+        "welcome" | "dialogue" => {
+            block(b(0), [80., 140., 1440., 270.], 82., 420., 0.5, false);
+            block(b(1), [70., 414., 1460., 280.], 110., 620., 0.5, false);
+        }
+        "celebration" => block(
+            &p.body.to_uppercase(),
+            [170., 592., 1360., 235.],
+            104.,
+            720.,
+            1.,
+            false,
+        ),
+        "response" | "readings" | "acclamation" => {
+            let label = usize::from(p.design != "response");
+            block(
+                b(1 - label),
+                [80., 60., 1440., 640.],
+                106.,
+                620.,
+                0.5,
+                false,
+            );
+            block(
+                &b(label).to_uppercase(),
+                [110., 740., 1410., 100.],
+                59.,
+                640.,
+                1.,
+                true,
+            );
+        }
+        "prayer-title" => block(&p.body, [480., 60., 1040., 780.], 88., 680., 1., false),
+        "products" if PRODUCTS.is_empty() || t == Theme::Contrast => {
+            block(&p.body, [95., 70., 1410., 760.], 90., 620., 0.5, false)
+        }
+        "poster" if POSTER.is_empty() => {
+            block(&p.body, [95., 70., 1410., 760.], 90., 620., 0.5, false)
+        }
+        "products" => {
+            block(b(0), [832., 65., 710., 300.], 91., 730., 0.5, false);
+            block(b(1), [832., 370., 710., 200.], 83., 730., 0.5, true);
+            block(b(2), [832., 580., 710., 230.], 62., 570., 0.5, false);
+        }
+        "black" | "poster" => {}
+        _ => block(
+            &p.body,
+            [
+                86.,
+                42.,
+                1428.,
+                if p.footer.is_empty() { 816. } else { 710. },
+            ],
+            108.,
+            480.,
+            0.5,
+            false,
+        ),
+    }
+    block(&p.footer, [54., 760., 1492., 120.], 43., 650., 0., true);
+    layout
+}
+
+fn decode(bytes: &[u8]) -> Pixels {
+    let mut decoder = jpeg_decoder::Decoder::new(bytes);
+    let rgb = decoder.decode().expect("Embedded service artwork");
+    let info = decoder.info().unwrap();
+    let rgba = rgb
+        .chunks_exact(3)
+        .flat_map(|p| [p[0], p[1], p[2], 255])
+        .collect::<Vec<_>>();
+    let pixels = Pixels::new();
+    pixels.set(info.width.into(), info.height.into(), rgba);
+    pixels
+}
+
+pub fn background(s: &State, root: El, p: &Page, t: Theme, k: f32, slot: &str) -> El {
+    let photo = |root: El, i: usize, data: &'static [u8], [x, y, w, h]: [f32; 4]| {
+        if data.is_empty() {
+            return root;
+        }
+        let pixels = s.art[i].get_or_init(|| decode(data));
+        root.child(
+            el().key(format!("{slot}-art-{i}"))
+                .absolute(x * k, y * k)
+                .size(w * k, h * k)
+                .pixels_fit(pixels, SurfaceFit::Fill),
+        )
+    };
+    let black = root.fill(Color::BLACK);
+    if p.design == "poster" {
+        return photo(black, 3, POSTER, [350., 0., 900., 900.]);
+    }
+    if t == Theme::Contrast {
+        return black;
+    }
+    match p.design.as_str() {
+        "notice" => black.fill(Color::srgb(0x125451)),
+        "products" => photo(
+            black.fill(Color::WHITE),
+            2,
+            PRODUCTS,
+            [12., 110., 802., 680.],
+        ),
+        "prayer-title" => photo(black, 1, CHAPEL, [0., -150., 1600., 1200.]).child(
+            el().absolute(0., 0.)
+                .size(1600. * k, 900. * k)
+                .fill(Color::BLACK)
+                .opacity(0.48),
+        ),
+        "welcome" | "celebration" | "response" | "readings" | "acclamation" => {
+            let title = p.design == "celebration";
+            let screen = photo(black, 0, CHURCH, [0., 0., 1600., 900.]).child(
+                el().absolute(0., 0.)
+                    .size(1600. * k, 900. * k)
+                    .fill(Color::BLACK)
+                    .opacity(if title { 0.12 } else { 0.58 }),
+            );
+            if p.design == "welcome" {
+                return screen;
+            }
+            let accent =
+                u32::from_str_radix(p.accent.trim_start_matches('#'), 16).unwrap_or(0x8433c9);
+            let (x, y, h) = if title {
+                (132., 584., 252.)
+            } else {
+                (0., 730., 120.)
+            };
+            screen.child(
+                el().absolute(x * k, y * k)
+                    .size((1600. - x) * k, h * k)
+                    .fill(Color::srgb(accent)),
+            )
+        }
+        _ => black,
+    }
+}

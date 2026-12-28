@@ -28,3 +28,6 @@ __pycache__/
 node_modules/
 .DS_Store
 /native/target/
+
+# Local service artwork extracted from Keynote
+/themes/service/

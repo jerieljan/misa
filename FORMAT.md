@@ -2,11 +2,48 @@
 
 See [Project foundations](FOUNDATIONS.md) for the design decisions behind this format. The local browse page and JSON indexes become available after the first [build](README.md).
 
-[Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Mass](presentations/service/mass-key-ab734e1a.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-6-pptx-18fd5465.md)
+[Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Mass](presentations/service/mass/index.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-6-pptx-18fd5465.md)
 
-Edit Markdown in `presentations/`. Each file contains one complete text presentation. Songs, prayers, announcements and whole services follow the same rules. The file's identity comes from its `id`, so moving or renaming it does not break references. Keep the ID when revising a presentation. Give each new variation a new ID.
+Edit Markdown in `presentations/`. A presentation can use a single file or an ordered collection of section files. Songs, prayers, announcements and whole services follow the same rules. The file's identity comes from its `id`, so moving or renaming it does not break references. Keep the ID when revising a presentation. Give each new variation a new ID.
 
 Run `uv run tools/presentations.py build` after editing. The compiler reads only the Markdown tree. It recreates the [catalog](dist/catalog.json), [search index](dist/search.json), [browse page](dist/INDEX.md) and one JSON file per presentation in `dist/decks/`. Use the catalog as the list of current decks. Old generated files may remain after a rename or deletion. Keep source changes in Markdown.
+
+## Edit a collection
+
+Start with [Mass](presentations/service/mass/index.md) or [New Roman Missal](presentations/service/new-roman-missal/index.md). The YAML header in `index.md` defines one library entry. For each section the compiler reads `sections/<id>.md` from the same folder. Use the normal slide syntax in these files without a header or section headings. The order of entries controls playback. Adjacent sections with the same group share a collapsible heading.
+
+```yaml
+---
+format: collection/1
+id: parish-service
+title: Parish service
+kind: service
+defaults:
+  design: prayer
+  accent: '#8433C9'
+sections:
+- id: welcome
+  title: Welcome
+  group: Opening
+  design: welcome
+---
+```
+
+Keep the collection and section IDs stable when renaming or reordering. Change the title or group for display. A section can override the default design and accent. A slide cue can override both again. A black pause uses `{"type":"no-text","design":"black"}` inside a slide cue. Mark each slide of a skipped alternative with `hidden: true`.
+
+For a new Sunday, edit the five files under **Sunday Mass** in the [index](presentations/service/mass/index.md). Update the celebration name on both the celebration and readings slides. Check the setlist and reading references in the notes separately. Change the quoted hex accent in the index for the season.
+
+| Design | Content in order |
+| --- | --- |
+| welcome, dialogue | Prompt and response in separate boxes |
+| celebration, notice, prayer-title, prayer, missal | Main text, with an optional footer for the Missal |
+| readings, acclamation | Main text then banner |
+| response | Banner then main text |
+| products | Title, invitation and purpose |
+| poster | One box of fallback text |
+| black | No text |
+
+The native and web builds embed available local JPEGs from the ignored `themes/service/` folder. The files are `church.jpg`, `chapel.jpg`, `products.jpg` and `poster.jpg`. Rebuild after changing artwork. Missing files use text and solid backgrounds. Generated binaries can contain local artwork even though Git ignores the images.
 
 ## Write a presentation
 

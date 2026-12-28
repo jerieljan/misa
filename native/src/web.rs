@@ -104,21 +104,51 @@ pub fn receive(event: &str, data: String) {
                     return;
                 }
                 let mut next = State::from_decks(decks);
-                if let Some(id) = next.decks.iter().position(|d| d.id == s.deck().id) {
-                    let number = s.deck().pages[s.selected.page].number;
-                    let i = next.decks[id]
+                // A section can move when the weekly service is edited.
+                // Restore its local offset, falling back to the first visible page.
+                let restore = |frame: Frame| -> Option<Frame> {
+                    let old = &s.decks[frame.deck];
+                    let id = next.decks.iter().position(|d| d.id == old.id)?;
+                    let deck = &next.decks[id];
+                    let section = &old.pages[frame.page].section_id;
+                    let offset = old.pages[..frame.page]
+                        .iter()
+                        .rev()
+                        .take_while(|p| p.section_id == *section)
+                        .count();
+                    let mut candidates = deck
                         .pages
                         .iter()
-                        .position(|p| p.number == number)
-                        .unwrap_or(next.positions[id]);
-                    next.selected = Frame {
+                        .enumerate()
+                        .filter(|(_, p)| p.section_id == *section);
+                    let page = candidates
+                        .clone()
+                        .nth(offset)
+                        .or_else(|| candidates.find(|(_, p)| !p.hidden))
+                        .map_or_else(|| deck.first(), |(i, _)| i);
+                    Some(Frame {
                         deck: id,
-                        page: i,
-                        theme: s.selected.theme,
-                        profile: s.selected.profile,
+                        page,
                         part: 0,
-                    };
+                        ..frame
+                    })
+                };
+                for (deck, &page) in s.positions.iter().enumerate() {
+                    if s.decks[deck].collection()
+                        && let Some(saved) = restore(Frame {
+                            deck,
+                            page,
+                            ..s.selected
+                        })
+                    {
+                        next.positions[saved.deck] = saved.page;
+                    }
                 }
+                next.service = s.service.and_then(restore);
+                if let Some(frame) = restore(s.selected) {
+                    next.selected = frame;
+                }
+                next.art = std::mem::take(&mut s.art);
                 next.transition = s.transition;
                 next.backgrounds = std::mem::take(&mut s.backgrounds);
                 next.remote = s.remote.take();

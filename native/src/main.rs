@@ -6,6 +6,7 @@ mod parol;
 mod paschal;
 mod projection;
 mod readability;
+mod service;
 mod theme;
 mod vine;
 use readability::Profile;
@@ -109,6 +110,7 @@ enum Playback {
 struct State {
     decks: Vec<Deck>,
     remote: Option<Deck>,
+    art: [std::cell::OnceCell<Pixels>; 4],
     backgrounds: [std::cell::OnceCell<Pixels>; Theme::ALL.len()],
     selected: Frame,
     settings_open: bool,
@@ -129,6 +131,8 @@ struct State {
     strip_offset: isize,
     results: Vec<(usize, usize)>,
     cursor: usize,
+    collapsed: std::collections::HashSet<(usize, String)>,
+    show_hidden: bool,
 }
 impl State {
     #[cfg(not(target_arch = "wasm32"))]
@@ -183,6 +187,7 @@ impl State {
         Self {
             decks,
             remote: None,
+            art: Default::default(),
             backgrounds: Default::default(),
             selected,
             settings_open: false,
@@ -203,6 +208,8 @@ impl State {
             strip_offset: 0,
             results: vec![],
             cursor: 0,
+            collapsed: Default::default(),
+            show_hidden: false,
         }
     }
     fn frame_deck(&self, f: Frame) -> &Deck {
@@ -228,8 +235,19 @@ impl State {
             )
         });
         self.selected = frame;
+        if self.deck().collection() {
+            self.collapsed.remove(&(
+                frame.deck,
+                self.deck().pages[frame.page].section_group.clone(),
+            ));
+        }
     }
     fn open(&mut self, d: usize, page: usize) {
+        if self.search.is_some() && self.kind == "sections" && d == self.selected.deck {
+            self.search = None;
+            self.go(page);
+            return;
+        }
         self.open_at(d, page, 0)
     }
     fn open_at(&mut self, d: usize, page: usize, part: usize) {
@@ -353,7 +371,10 @@ impl State {
     }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {
-            let part = if self.selected.theme.plain() && theme.plain() {
+            let part = if self.selected.theme.plain()
+                && theme.plain()
+                && self.deck().pages[self.selected.page].design.is_empty()
+            {
                 self.selected.part
             } else {
                 0
@@ -407,6 +428,27 @@ impl State {
             self.move_to(i, part)
         }
     }
+    fn section_step(&mut self, forward: bool) {
+        let current = self.selected.page;
+        let cues = self.deck().timeline(false);
+        let id = &self.deck().pages[current].section_id;
+        let target = if forward {
+            cues.iter().find(|(i, _)| *i > current)
+        } else {
+            cues.iter()
+                .rev()
+                .find(|(i, _)| *i < current && self.deck().pages[*i].section_id != *id)
+        };
+        if let Some(&(i, _)) = target {
+            self.go(i)
+        }
+    }
+    fn find_section(&mut self) {
+        self.input = rune::TextEdit::new("");
+        self.search = Some(String::new());
+        self.kind = "sections";
+        self.search(String::new());
+    }
     fn search(&mut self, q: String) {
         self.settings_open = false;
         if self.search.is_none() {
@@ -416,6 +458,26 @@ impl State {
         let query = library::fold(&q);
         let matches = |text: &str| query.split_whitespace().all(|w| text.contains(w));
         self.positions[self.selected.deck] = self.selected.page;
+        if self.kind == "sections" {
+            let d = self.deck();
+            self.results = d
+                .timeline(self.show_hidden)
+                .into_iter()
+                .filter_map(|(start, _)| {
+                    let section = &d.pages[start];
+                    d.pages
+                        .iter()
+                        .enumerate()
+                        .skip(start)
+                        .take_while(|(_, p)| p.section_id == section.section_id)
+                        .find(|(_, p)| (!p.hidden || self.show_hidden) && matches(&p.terms))
+                        .map(|(i, _)| (self.selected.deck, i))
+                })
+                .collect();
+            self.cursor = 0;
+            self.search = Some(q);
+            return;
+        }
         let mut hits = vec![];
         for (id, d) in self.decks.iter().enumerate() {
             if (!self.kind.is_empty() && d.kind != self.kind) || !matches(&d.terms) {
@@ -434,18 +496,28 @@ impl State {
             let page = if score == 3 {
                 d.pages
                     .iter()
-                    .position(|p| !p.hidden && p.terms.contains(&query))
-                    .or_else(|| d.pages.iter().position(|p| !p.hidden && matches(&p.terms)))
+                    .position(|p| !p.hidden && !p.intentional_blank && p.terms.contains(&query))
+                    .or_else(|| {
+                        d.pages
+                            .iter()
+                            .position(|p| !p.hidden && !p.intentional_blank && matches(&p.terms))
+                    })
             } else {
                 None
             };
             hits.push((
-                score + u8::from(score == 3 && page.is_none()),
+                if d.collection()
+                    && page.is_some_and(|i| library::fold(&d.pages[i].section).contains(&query))
+                {
+                    1
+                } else {
+                    score + u8::from(score == 3 && page.is_none())
+                },
                 id,
                 page.unwrap_or(self.positions[id]),
             ));
         }
-        hits.sort_by_key(|h| h.0);
+        hits.sort_by_key(|&(score, id, _)| (score, !self.decks[id].collection()));
         let mut groups = std::collections::HashSet::new();
         hits.retain(|&(_, id, _)| {
             let d = &self.decks[id];
@@ -461,7 +533,9 @@ impl State {
         {
             let part = if self.selected.profile == saved.profile
                 && (self.selected.theme == saved.theme
-                    || (self.selected.theme.plain() && saved.theme.plain()))
+                    || (self.selected.theme.plain()
+                        && saved.theme.plain()
+                        && self.decks[saved.deck].pages[saved.page].design.is_empty()))
             {
                 saved.part
             } else {
@@ -501,6 +575,11 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
             Key::Text(t) => match t.to_lowercase().as_str() {
                 "/" => {
                     s.search(String::new());
+                    tx.focus_when_shown("query", false)
+                }
+                "[" | "]" if s.deck().collection() => s.section_step(t == "]"),
+                "s" if s.deck().collection() => {
+                    s.find_section();
                     tx.focus_when_shown("query", false)
                 }
                 "f" => s.play(tx),
@@ -548,15 +627,23 @@ fn reveal(s: &State, tx: &mut Tx) {
     if s.search.is_some() {
         tx.scroll_into_view(format!("result-{}", s.cursor))
     }
-    if s.search.is_none()
-        && let Some((i, _)) = s
-            .deck()
-            .timeline()
+    if s.search.is_none() {
+        let deck = s.deck();
+        let current = &deck.pages[s.selected.page];
+        if let Some((i, _)) = deck
+            .timeline(s.show_hidden)
             .into_iter()
             .rev()
-            .find(|(i, _)| *i <= s.selected.page)
-    {
-        tx.scroll_into_view(format!("cue-{i}"))
+            .find(|(i, _)| {
+                if deck.collection() {
+                    deck.pages[*i].section_id == current.section_id
+                } else {
+                    *i <= s.selected.page
+                }
+            })
+        {
+            tx.scroll_into_view(format!("cue-{i}"))
+        }
     }
 }
 

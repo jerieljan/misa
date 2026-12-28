@@ -169,26 +169,31 @@ fn draw_slide(
                 .pixels_fit(background, SurfaceFit::Fill),
         )
     };
-    let mut screen = match t {
-        Theme::Paper => root.linear_gradient(
-            165f32.to_radians(),
-            [(0.32, Color::WHITE), (1., c(0xededed))],
-        ),
-        Theme::Ink => root.linear_gradient(
-            165f32.to_radians(),
-            [(0., c(0x141414)), (0.72, Color::BLACK)],
-        ),
-        Theme::Contrast => root.fill(Color::BLACK),
-        Theme::Advent => illustrated(root, super::advent::sky),
-        Theme::Vine => illustrated(root, super::vine::background),
-        Theme::Paschal => illustrated(root, super::paschal::background),
-        Theme::Ember => illustrated(root, super::ember::background),
-        Theme::Parol => illustrated(root, super::parol::background),
-        Theme::Allo => illustrated(root, super::allo::background).child(
-            icon(&super::allo::DOVE, 134. * scale)
-                .color(c(0x287bc0))
-                .absolute(1385. * scale, 768. * scale),
-        ),
+    let authored = super::service::active(layer.page, t);
+    let mut screen = if authored {
+        super::service::background(s, root, layer.page, t, scale, slot)
+    } else {
+        match t {
+            Theme::Paper => root.linear_gradient(
+                165f32.to_radians(),
+                [(0.32, Color::WHITE), (1., c(0xededed))],
+            ),
+            Theme::Ink => root.linear_gradient(
+                165f32.to_radians(),
+                [(0., c(0x141414)), (0.72, Color::BLACK)],
+            ),
+            Theme::Contrast => root.fill(Color::BLACK),
+            Theme::Advent => illustrated(root, super::advent::sky),
+            Theme::Vine => illustrated(root, super::vine::background),
+            Theme::Paschal => illustrated(root, super::paschal::background),
+            Theme::Ember => illustrated(root, super::ember::background),
+            Theme::Parol => illustrated(root, super::parol::background),
+            Theme::Allo => illustrated(root, super::allo::background).child(
+                icon(&super::allo::DOVE, 134. * scale)
+                    .color(c(0x287bc0))
+                    .absolute(1385. * scale, 768. * scale),
+            ),
+        }
     };
     let area = layer.area();
     for (i, line) in lines.iter().enumerate() {
@@ -240,7 +245,19 @@ fn draw_slide(
                 y += motion.drift.unwrap_or(0.) * motion.amount;
             }
         }
-        let color = c(t.text_color(line.heading, line.minor, layer.page.chorus));
+        let color = if authored && t == Theme::Ink && layer.page.design == "products" {
+            c(if line.minor {
+                0xb91c1c
+            } else if line.y < 370. {
+                0x174eaa
+            } else {
+                0x151515
+            })
+        } else if authored {
+            Color::WHITE
+        } else {
+            c(t.text_color(line.heading, line.minor, layer.page.chorus))
+        };
         let mut band = row()
             .key(format!("{slot}-line-{i}"))
             .absolute((line.x.unwrap_or(area.left) + offset) * scale, y * scale)
@@ -613,6 +630,17 @@ fn library(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             filter.child(label(name, if w < 380. { 12. } else { 14. }, WHITE))
         });
     }
+    let local = s.kind == "sections";
+    if local {
+        filters = row()
+            .child(button("all-library", "Search entire library", |s| {
+                s.kind = "";
+                s.search(s.input.text.to_string())
+            }))
+            .child(label(&s.deck().title, 15., GOLD).truncate())
+            .items_center()
+            .gap(8.);
+    }
     let panel = col()
         .min_h(0.)
         .min_w(0.)
@@ -628,7 +656,14 @@ fn library(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
                 .w_full()
                 .h(40.)
                 .color(c(WHITE))
-                .placeholder("Find a presentation", c(MUTED))
+                .placeholder(
+                    if local {
+                        "Find a section or text"
+                    } else {
+                        "Find a presentation"
+                    },
+                    c(MUTED),
+                )
                 .on_edit(|s: &mut State| &mut s.input)
                 .on_input_change(|s: &mut State, tx: &mut Tx| {
                     s.search(s.input.text.to_string());
@@ -650,7 +685,11 @@ fn library(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             row()
                 .key(format!("result-{i}"))
                 .role("button")
-                .label(deck.title.clone())
+                .label(if local {
+                    deck.pages[p].section.clone()
+                } else {
+                    deck.title.clone()
+                })
                 .radius(6.)
                 .px(14.)
                 .h(58.)
@@ -668,12 +707,31 @@ fn library(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
                         .grow(1.)
                         .min_w(0.)
                         .gap(3.)
-                        .child(label(&deck.title, 17., WHITE).truncate())
+                        .child(
+                            label(
+                                if local {
+                                    &deck.pages[p].section
+                                } else {
+                                    &deck.title
+                                },
+                                17.,
+                                WHITE,
+                            )
+                            .truncate(),
+                        )
                         .child(
                             label(
                                 format!(
                                     "{}   /   {}   ·   {}",
-                                    deck.source,
+                                    if deck.collection() {
+                                        if local {
+                                            &deck.pages[p].section_group
+                                        } else {
+                                            &deck.pages[p].section
+                                        }
+                                    } else {
+                                        &deck.source
+                                    },
                                     deck.pages[p].number,
                                     deck.pages[p].excerpt()
                                 ),
@@ -785,16 +843,34 @@ fn version_label(deck: &super::Deck) -> String {
     format!("{source} · {count} {unit}")
 }
 
+fn title_choices<'a>(
+    s: &'a State,
+    deck: &'a super::Deck,
+) -> impl Iterator<Item = (usize, &'a super::Deck)> {
+    s.decks.iter().enumerate().filter(move |(_, d)| {
+        if deck.collection() {
+            d.collection()
+        } else {
+            !deck.group.is_empty() && d.group == deck.group && d.kind == deck.kind
+        }
+    })
+}
+
 fn presentation_title(s: &State, size: f32) -> El {
     let deck = s.deck();
     let title = label(&deck.title, size, WHITE)
         .min_w(0.)
         .shrink()
         .truncate();
-    let content = if versions(s, deck).nth(1).is_some() {
-        control_frame("version", &format!("{} versions", deck.title))
+    let content = if title_choices(s, deck).nth(1).is_some() {
+        let action = if deck.collection() {
+            "Switch collection"
+        } else {
+            "Choose a version"
+        };
+        control_frame("version", action)
             .has_popup(HasPopup::Menu)
-            .help("Choose a version")
+            .help(action)
             .press_on_return()
             .min_w(0.)
             .shrink()
@@ -805,14 +881,21 @@ fn presentation_title(s: &State, size: f32) -> El {
             .child(icon(&CHEVRON_DOWN, 18.).color(c(MUTED)))
             .on_press(|s: &mut State, tx: &mut Tx| {
                 let menu = PopupMenu::new()
-                    .items(versions(s, s.deck()).map(|(id, d)| {
-                        PopupItem::new(d.id.clone(), version_label(d))
-                            .checked(id == s.selected.deck)
+                    .items(title_choices(s, s.deck()).map(|(id, d)| {
+                        PopupItem::new(
+                            d.id.clone(),
+                            if d.collection() {
+                                d.title.clone()
+                            } else {
+                                version_label(d)
+                            },
+                        )
+                        .checked(id == s.selected.deck)
                     }))
                     .style(menu_style());
                 tx.popup_menu(menu, "version", |s: &mut State, picked, tx| {
                     let Some(key) = picked else { return };
-                    let selected = versions(s, s.deck())
+                    let selected = title_choices(s, s.deck())
                         .find(|(_, d)| d.id == key)
                         .map(|(id, _)| id);
                     if let Some(id) = selected
@@ -1245,6 +1328,132 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     }
 }
 
+fn outline(s: &State, mut timeline: El) -> El {
+    let f = s.selected;
+    let deck = s.deck();
+    if deck.collection() {
+        timeline = timeline.child(control("find-section", "Find section  ·  S").on_press(
+            |s: &mut State, tx: &mut Tx| {
+                s.find_section();
+                tx.focus_when_shown("query", false)
+            },
+        ));
+        if deck.pages.iter().any(|p| p.hidden) {
+            timeline = timeline.child(button(
+                "alternatives",
+                if s.show_hidden {
+                    "Hide skipped"
+                } else {
+                    "Show skipped"
+                },
+                |s| s.show_hidden = !s.show_hidden,
+            ));
+        }
+    }
+    let cues = deck.timeline(s.show_hidden);
+    let mut previous = "";
+
+    for (n, (i, name)) in cues.iter().enumerate() {
+        let i = *i;
+        let end = cues.get(n + 1).map_or(deck.pages.len(), |v| v.0);
+        let page = &deck.pages[i];
+        let selected = if deck.collection() {
+            let group = &page.section_group;
+            let key = (f.deck, group.clone());
+            let closed = s.collapsed.contains(&key);
+            if previous != group {
+                previous = group;
+                let caption = format!("{}  {group}", if closed { "▸" } else { "▾" });
+                timeline = timeline.child(
+                    control_frame(&format!("group-{i}"), &caption)
+                        .child(
+                            label(
+                                caption,
+                                13.,
+                                if deck.pages[f.page].section_group == *group {
+                                    GOLD
+                                } else {
+                                    MUTED
+                                },
+                            )
+                            .truncate(),
+                        )
+                        .on_press(move |s: &mut State, _: &mut Tx| {
+                            if !s.collapsed.remove(&key) {
+                                s.collapsed.insert(key.clone());
+                            }
+                        }),
+                );
+            }
+            if closed {
+                continue;
+            }
+            page.section_id == deck.pages[f.page].section_id
+        } else {
+            (i..end).contains(&f.page)
+        };
+        let live = s.live.is_some_and(|live| {
+            let output = s.frame_deck(live);
+            let number = output.pages[live.page].number;
+            output.id == deck.id
+                && if deck.collection() {
+                    deck.pages
+                        .get(number.saturating_sub(1))
+                        .is_some_and(|p| p.section_id == page.section_id)
+                } else {
+                    deck.pages[i..end].iter().any(|p| p.number == number)
+                }
+        });
+        timeline = timeline.child(
+            row()
+                .key(format!("cue-{i}"))
+                .role("button")
+                .label(name.clone())
+                .focusable(true)
+                .min_h(38.)
+                .py(5.)
+                .px(8.)
+                .items_center()
+                .gap(9.)
+                .radius(6.)
+                .fill(c(if selected { RAISED } else { PANEL }))
+                .hover(c(RAISED))
+                .motion(motion::SNAPPY)
+                .child(
+                    label(
+                        if live {
+                            "●".into()
+                        } else {
+                            deck.pages[i].number.to_string()
+                        },
+                        13.,
+                        if live { LIVE } else { MUTED },
+                    )
+                    .w(24.),
+                )
+                .child(
+                    label(
+                        if page.hidden {
+                            format!("Skipped · {name}")
+                        } else {
+                            name.clone()
+                        },
+                        14.,
+                        if selected { GOLD } else { WHITE },
+                    )
+                    .min_w(0.)
+                    .shrink()
+                    .wrap(),
+                )
+                .on_press(move |s: &mut State, tx: &mut Tx| {
+                    s.go(i);
+                    super::reveal(s, tx)
+                }),
+        );
+    }
+    timeline
+}
+
 fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
     let f = s.selected;
     let deck = s.deck();
@@ -1298,50 +1507,7 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
             )
             .h(33.),
         );
-    let cues = deck.timeline();
-    for (n, (i, name)) in cues.iter().enumerate() {
-        let i = *i;
-        let end = cues.get(n + 1).map_or(deck.pages.len(), |v| v.0);
-        let selected = (i..end).contains(&f.page);
-        let live = s.live.is_some_and(|live| {
-            s.frame_deck(live).id == deck.id
-                && deck.pages[i..end]
-                    .iter()
-                    .any(|p| p.number == s.frame_deck(live).pages[live.page].number)
-        });
-        timeline = timeline.child(
-            row()
-                .key(format!("cue-{i}"))
-                .role("button")
-                .label(name.clone())
-                .focusable(true)
-                .h(40.)
-                .px(8.)
-                .items_center()
-                .gap(9.)
-                .radius(6.)
-                .fill(c(if selected { RAISED } else { PANEL }))
-                .hover(c(RAISED))
-                .motion(motion::SNAPPY)
-                .child(
-                    label(
-                        if live {
-                            "●".into()
-                        } else {
-                            deck.pages[i].number.to_string()
-                        },
-                        13.,
-                        if live { LIVE } else { MUTED },
-                    )
-                    .w(24.),
-                )
-                .child(label(name, 14., if selected { GOLD } else { WHITE }).truncate())
-                .on_press(move |s: &mut State, tx: &mut Tx| {
-                    s.go(i);
-                    super::reveal(s, tx)
-                }),
-        );
-    }
+    timeline = outline(s, timeline);
     let mut center = col().w(mid).h_full().gap(12.).py(18.).child(
         col().grow(1.).center().child(
             col()
@@ -1556,13 +1722,7 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
     if !p.notes.is_empty() {
         cues = cues.child(label(&p.notes, 14., MUTED).wrap())
     }
-    for (i, name) in d.timeline() {
-        cues = cues.child(button(
-            &format!("cue-{i}"),
-            &format!("{}    {}", d.pages[i].number, name),
-            move |s| s.go(i),
-        ))
-    }
+    cues = outline(s, cues);
     let caption = s
         .live
         .map(|live| {

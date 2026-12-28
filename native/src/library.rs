@@ -36,6 +36,10 @@ pub struct Page {
     pub song_title: String,
     pub number: usize,
     pub section: String,
+    pub section_id: String,
+    pub section_group: String,
+    pub design: String,
+    pub accent: String,
     pub heading: String,
     pub body: String,
     pub footer: String,
@@ -177,7 +181,11 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
                 .join("\n");
-            terms.push_str(&format!(" {heading} {body} {section} {footer}"));
+            let section_group = field(slide, "sectionGroup");
+            let design = field(slide, "design");
+            let content = format!("{heading} {body} {section} {footer} {section_group}");
+            terms.push(' ');
+            terms.push_str(&content);
             let song = deck["kind"] == "song";
             let card = slide["type"] == "card";
             let label = ["section", "sectionName"]
@@ -229,7 +237,11 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
                     String::new()
                 },
                 boxes,
-                terms: fold(&format!("{heading} {body} {section} {footer}")),
+                terms: fold(&content),
+                section_id: field(slide, "sectionId"),
+                section_group,
+                accent: field(slide, "accent"),
+                design: design.clone(),
                 number: slide["slide"].as_u64().unwrap() as usize,
                 section,
                 heading,
@@ -237,8 +249,10 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
                 footer,
                 notes: field(slide, "notes"),
                 hidden: slide["hidden"] == true,
-                media: slide["omittedMedia"] == true
-                    || slide["media"].as_array().is_some_and(|a| !a.is_empty()),
+                media: crate::service::missing(&design)
+                    || slide["omittedMedia"] == true
+                    || design.is_empty()
+                        && slide["media"].as_array().is_some_and(|a| !a.is_empty()),
             });
         }
         if !pages.is_empty() {
@@ -291,7 +305,27 @@ impl Deck {
     pub fn first(&self) -> usize {
         self.pages.iter().position(|p| !p.hidden).unwrap_or(0)
     }
-    pub fn timeline(&self) -> Vec<(usize, String)> {
+    pub fn collection(&self) -> bool {
+        !self.pages[0].section_id.is_empty()
+    }
+    pub fn timeline(&self, hidden: bool) -> Vec<(usize, String)> {
+        if self.collection() {
+            let mut start = 0;
+            return self
+                .pages
+                .chunk_by(|a, b| a.section_id == b.section_id)
+                .filter_map(|section| {
+                    let base = start;
+                    start += section.len();
+                    let offset = section
+                        .iter()
+                        .position(|p| !p.intentional_blank && !p.hidden)
+                        .or_else(|| section.iter().position(|p| !p.hidden))
+                        .or_else(|| hidden.then_some(0))?;
+                    Some((base + offset, section[0].section.clone()))
+                })
+                .collect();
+        }
         let mut result = vec![];
         let mut last = "";
         for (i, p) in self.pages.iter().enumerate() {
