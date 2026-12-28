@@ -12,6 +12,14 @@ pub enum Theme {
 }
 impl Theme {
     pub const ALL: [Self; 4] = [Self::Paper, Self::Ink, Self::Advent, Self::Contrast];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Paper => "Paper",
+            Self::Ink => "Ink",
+            Self::Advent => "Advent",
+            Self::Contrast => "Contrast",
+        }
+    }
     pub fn id(self) -> &'static str {
         match self {
             Self::Paper => "paper",

@@ -266,7 +266,7 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
     }
     if s.search.is_some() {
         match &e.key {
-            Key::Escape => s.search = None,
+            Key::Escape => close_library(s, tx),
             Key::Enter if matches!(tx.focused(), None | Some("query")) => {
                 if let Some(&(d, p)) = s.results.get(s.cursor) {
                     s.open(d, p)
@@ -288,6 +288,9 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                 "f" => s.publish(),
                 "b" => s.blackout(),
                 "h" => s.hold(),
+                " " if matches!(tx.focused(), Some("find" | "theme" | "version" | "resume")) => {
+                    return false;
+                }
                 " " => s.step(1),
                 "r" => s.resume(),
                 _ => return false,
@@ -297,6 +300,10 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
     }
     reveal(s, tx);
     true
+}
+fn close_library(s: &mut State, tx: &mut Tx) {
+    s.search = None;
+    tx.focus_when_shown("find", true);
 }
 fn reveal(s: &State, tx: &mut Tx) {
     if s.search.is_some() {

@@ -3,8 +3,8 @@ use super::{
     layout::{Theme, pages},
 };
 use rune::{
-    Color, Cx, El, Icon, ScrollSpec, SurfaceFit, TextStyle, Tx, col, el, icon, row, text,
-    tok::motion,
+    Color, Cx, El, HasPopup, Icon, PopupItem, PopupMenu, PopupMenuStyle, ScrollSpec, SurfaceFit,
+    TextStyle, Tx, col, el, icon, row, text, tok::motion,
 };
 const INK: u32 = 0x10151d;
 const PANEL: u32 = 0x19212d;
@@ -57,21 +57,36 @@ pub fn fit(p: &super::library::Page, t: Theme) -> (f32, usize) {
         layouts.iter().map(|l| l.lines.len()).sum(),
     )
 }
-fn themes(current: Theme) -> El {
-    let mut group = row().role("radiogroup").label("Theme").gap(3.);
-    for (theme, name) in Theme::ALL
-        .into_iter()
-        .zip(["Paper", "Ink", "Advent", "Contrast"])
-    {
-        group = group.child(
-            button(theme.id(), name, move |s| s.theme(theme))
-                .px(8.)
-                .fill(c(if current == theme { 0x425775 } else { PANEL }))
-                .role("radio")
-                .checked(current == theme),
-        );
-    }
-    group
+fn menu_style() -> PopupMenuStyle {
+    PopupMenuStyle::new()
+        .background(c(PANEL))
+        .text(c(WHITE))
+        .highlight(c(RAISED))
+        .font_family("Inter, sans-serif")
+        .font_size(14.)
+}
+
+fn theme_picker(current: Theme) -> El {
+    let name = current.name();
+    control_frame("theme", &format!("Theme: {name}"))
+        .has_popup(HasPopup::Menu)
+        .press_on_return()
+        .gap(6.)
+        .child(label(name, 14., WHITE))
+        .child(icon(&CHEVRON_DOWN, 14.).color(c(MUTED)))
+        .on_press(move |_: &mut State, tx: &mut Tx| {
+            let menu = PopupMenu::new()
+                .items(Theme::ALL.map(|theme| {
+                    PopupItem::new(theme.id(), theme.name()).checked(theme == current)
+                }))
+                .style(menu_style());
+            tx.popup_menu(menu, "theme", |s: &mut State, picked, tx| {
+                if let Some(theme) = picked.and_then(Theme::parse) {
+                    s.theme(theme);
+                    super::reveal(s, tx);
+                }
+            });
+        })
 }
 fn position(f: Frame, d: &super::Deck) -> String {
     let p = &d.pages[f.page];
@@ -148,6 +163,36 @@ const ALL_ICON: Icon = Icon {
     view: 24.,
     body: r#"<path d="M4 5h16M4 12h16M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>"#,
 };
+const CHEVRON_DOWN: Icon = Icon {
+    name: "theme-chevron",
+    view: 24.,
+    body: r#"<path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+const RETURN_ICON: Icon = Icon {
+    name: "return-to-service",
+    view: 24.,
+    body: r#"<path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 6 6v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+const PLAY_ICON: Icon = Icon {
+    name: "go-live",
+    view: 24.,
+    body: r#"<path d="M6 3.5 21 12 6 20.5Z" fill="currentColor"/>"#,
+};
+const HOLD_ICON: Icon = Icon {
+    name: "hold-output",
+    view: 24.,
+    body: r#"<path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>"#,
+};
+const BLACKOUT_ICON: Icon = Icon {
+    name: "blackout",
+    view: 24.,
+    body: r#"<path d="M3 3l18 18M9 4h11a1 1 0 0 1 1 1v10M3 8v8a1 1 0 0 0 1 1h13M8 21h8m-4-4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+const DISPLAY_ICON: Icon = Icon {
+    name: "audience-display",
+    view: 24.,
+    body: r#"<path d="M3 4h18v13H3zM8 21h8m-4-4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
 const SONG_ICON: Icon = Icon {
     name: "library-song",
     view: 24.,
@@ -180,7 +225,25 @@ fn kind_icon(kind: &str) -> &'static Icon {
 }
 
 fn library_back() -> El {
-    button("close", "←  Back   Esc", |s| s.search = None).label("Back to presentation")
+    control("close", "Back")
+        .label("Back to presentation")
+        .on_press(super::close_library)
+}
+
+fn icon_control(id: &str, name: &'static str, symbol: &'static Icon) -> El {
+    control_frame(id, name)
+        .size(36., 36.)
+        .px(0.)
+        .help(name)
+        .press_on_return()
+        .child(icon(symbol, 19.).color(c(WHITE)))
+}
+
+fn library_button() -> El {
+    icon_control("find", "Open library", &ALL_ICON).on_press(|s: &mut State, tx: &mut Tx| {
+        s.search(String::new());
+        tx.focus_when_shown("query", false)
+    })
 }
 
 fn library(s: &State, w: f32, h: f32) -> El {
@@ -240,15 +303,7 @@ fn library(s: &State, w: f32, h: f32) -> El {
                 }),
         )
         .child(filters)
-        .child(label(
-            if w < 460. {
-                format!("{} results", s.results.len())
-            } else {
-                format!("{} results     ↑ ↓ Select    Enter Open", s.results.len())
-            },
-            14.,
-            MUTED,
-        ));
+        .child(label(format!("{} results", s.results.len()), 14., MUTED));
     let mut list = col()
         .key("results")
         .grow(1.)
@@ -380,6 +435,71 @@ fn library_slide_text(s: &State, deck: usize, page: usize) -> El {
         .child(content)
 }
 
+fn versions<'a>(
+    s: &'a State,
+    deck: &'a super::Deck,
+) -> impl Iterator<Item = (usize, &'a super::Deck)> + Clone {
+    s.decks.iter().enumerate().filter(move |(_, d)| {
+        !deck.group.is_empty() && d.group == deck.group && d.kind == deck.kind
+    })
+}
+
+fn version_label(deck: &super::Deck) -> String {
+    let source = deck
+        .source
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(&deck.title);
+    let count = deck.pages.len();
+    let unit = if count == 1 { "slide" } else { "slides" };
+    format!("{source} · {count} {unit}")
+}
+
+fn presentation_title(s: &State, size: f32) -> El {
+    let deck = s.deck();
+    let title = label(&deck.title, size, WHITE)
+        .min_w(0.)
+        .shrink()
+        .truncate();
+    let content = if versions(s, deck).nth(1).is_some() {
+        control_frame("version", &format!("{} versions", deck.title))
+            .has_popup(HasPopup::Menu)
+            .help("Choose a version")
+            .press_on_return()
+            .min_w(0.)
+            .shrink()
+            .px(0.)
+            .gap(8.)
+            .fill(c(PANEL))
+            .child(title)
+            .child(icon(&CHEVRON_DOWN, 18.).color(c(MUTED)))
+            .on_press(|s: &mut State, tx: &mut Tx| {
+                let menu = PopupMenu::new()
+                    .items(versions(s, s.deck()).map(|(id, d)| {
+                        PopupItem::new(d.id.clone(), version_label(d))
+                            .checked(id == s.selected.deck)
+                    }))
+                    .style(menu_style());
+                tx.popup_menu(menu, "version", |s: &mut State, picked, tx| {
+                    let Some(key) = picked else { return };
+                    let selected = versions(s, s.deck())
+                        .find(|(_, d)| d.id == key)
+                        .map(|(id, _)| id);
+                    if let Some(id) = selected
+                        && id != s.selected.deck
+                    {
+                        s.open(id, s.positions[id]);
+                        super::reveal(s, tx);
+                    }
+                });
+            })
+    } else {
+        title
+    };
+    row().min_w(0.).grow(1.).items_center().child(content)
+}
+
 fn library_preview(s: &State, deck: usize, page: usize, width: f32) -> El {
     let f = Frame {
         deck,
@@ -397,25 +517,14 @@ fn library_preview(s: &State, deck: usize, page: usize, width: f32) -> El {
         .child(button("open-result", "Open in preview", move |s| {
             s.open(deck, page)
         }));
-    let selected = &s.decks[deck];
-    if !selected.group.is_empty() {
-        let versions = s
-            .decks
-            .iter()
-            .enumerate()
-            .filter(|(_, v)| v.group == selected.group && v.kind == selected.kind);
-        if versions.clone().count() > 1 {
-            for (id, v) in versions {
-                detail = detail.child(button(
-                    &format!("version-{id}"),
-                    &format!(
-                        "{} · {}",
-                        v.pages.len(),
-                        v.source.rsplit('/').next().unwrap_or("")
-                    ),
-                    move |s| s.open(id, s.positions[id]),
-                ));
-            }
+    let choices = versions(s, &s.decks[deck]);
+    if choices.clone().nth(1).is_some() {
+        for (id, v) in choices {
+            detail = detail.child(button(
+                &format!("version-{id}"),
+                &version_label(v),
+                move |s| s.open(id, s.positions[id]),
+            ));
         }
     }
     if let Some(f) = s.live {
@@ -427,6 +536,76 @@ fn library_preview(s: &State, deck: usize, page: usize, width: f32) -> El {
         ));
     }
     detail
+}
+
+fn presentation_controls(s: &State, compact: bool) -> El {
+    let mut actions = row().items_center().gap(if compact { 6. } else { 10. });
+    if s.search.is_none() {
+        actions = actions.child(theme_picker(s.selected.theme));
+        if !s.audience_open && cfg!(target_arch = "wasm32") {
+            actions = actions.child(label("Disconnected", 14., LIVE));
+        } else if !s.audience_open {
+            actions = actions.child(
+                icon_control("reopen", "Reopen audience", &DISPLAY_ICON).on_press(
+                    |s: &mut State, tx: &mut Tx| {
+                        tx.open_shared_window(super::audience_window());
+                        s.audience_open = true;
+                    },
+                ),
+            );
+        } else if s.deck().pages[s.selected.page].hidden {
+            actions = actions.child(label("Hidden", 14., GOLD));
+        } else if s.following {
+            actions = actions.child(
+                icon_control("hold", "Hold output", &HOLD_ICON)
+                    .on_press(|s: &mut State, _: &mut Tx| s.hold()),
+            );
+        } else {
+            actions = actions.child(
+                icon_control("publish", "Go live", &PLAY_ICON)
+                    .fill(c(0x206450))
+                    .on_press(|s: &mut State, _: &mut Tx| s.publish()),
+            );
+        }
+    }
+    let actions = actions.child(
+        icon_control("blackout", "Black screen", &BLACKOUT_ICON)
+            .on_press(|s: &mut State, _: &mut Tx| s.blackout()),
+    );
+    #[cfg(target_arch = "wasm32")]
+    let actions = actions.child(
+        icon_control("open-display", "Open display", &DISPLAY_ICON)
+            .on_press(|_: &mut State, _: &mut Tx| super::web::open_display()),
+    );
+    actions
+}
+
+fn paging(s: &State, width: f32) -> El {
+    let mut controls = row()
+        .justify_center()
+        .items_center()
+        .gap(8.)
+        .child(button("previous", "←", |s| s.step(-1)).label("Previous slide"))
+        .child(label(position(s.selected, s.deck()), 14., MUTED))
+        .child(button("next", "→", |s| s.step(1)).label("Next slide"));
+    if s.service.is_some() && s.deck().kind != "service" {
+        let mut back = control_frame("resume", "Return to service")
+            .absolute(0., 0.)
+            .press_on_return()
+            .gap(8.)
+            .child(icon(&RETURN_ICON, 17.).color(c(WHITE)))
+            .on_press(|s: &mut State, tx: &mut Tx| {
+                s.resume();
+                super::reveal(s, tx);
+            });
+        if width >= 560. {
+            back = back.child(label("Return to service", 14., WHITE));
+        } else {
+            back = back.w(36.).px(0.).help("Return to service");
+        }
+        controls = controls.child(back);
+    }
+    controls
 }
 
 pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
@@ -441,62 +620,34 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     if w < 940. || h < 530. {
         return compact(s, w, h);
     }
-    let mut bar = row().h(66.).px(20.).items_center().gap(12.).fill(c(PANEL));
-    bar = if browsing {
-        bar.child(library_back()).child(label("Library", 21., GOLD))
-    } else {
-        bar.child(label("✦  Misa", 21., GOLD))
-            .child(
-                control("find", "Library    /").on_press(|s: &mut State, tx: &mut Tx| {
-                    s.search(String::new());
-                    tx.focus_when_shown("query", false)
-                }),
-            )
-    };
-    #[cfg(target_arch = "wasm32")]
-    {
-        bar = bar.child(button("open-display", "Open display", |_| {
-            super::web::open_display()
-        }));
-    }
-    if browsing {
-        bar = bar
-            .child(space())
-            .child(button("blackout", "Black screen", State::blackout));
-    } else {
-        bar = bar.child(label(&deck.title, 20., WHITE).truncate());
-        if !deck.group.is_empty() {
-            let versions = s
-                .decks
-                .iter()
-                .enumerate()
-                .filter(|(_, d)| d.group == deck.group)
-                .map(|(i, _)| i)
-                .collect::<Vec<_>>();
-            if versions.len() > 1 {
-                let current = versions.iter().position(|i| *i == f.deck).unwrap();
-                let next = versions[(current + 1) % versions.len()];
-                bar = bar.child(button(
-                    "version",
-                    &format!("Version {} / {}", current + 1, versions.len()),
-                    move |s| s.open(next, s.positions[next]),
-                ));
-            }
-        }
-        bar = bar.child(space());
-        if s.service.is_some() && deck.kind != "service" {
-            bar = bar.child(button("resume", "Return to service    R", State::resume))
-        }
-        bar = bar.child(themes(f.theme));
-    }
-    let root = col().w_full().h_full().fill(c(INK)).child(bar);
-    if browsing {
-        return root.child(library(s, w, h - 66.));
-    }
     let left = (w * 0.18).clamp(182., 310.);
     let right = (w * 0.23).clamp(226., 430.);
     let mid = (w - left - right - 64.).max(1.);
     let sw = mid.min((h - 336.) * 16. / 9.).max(1.);
+    let mut bar = row().h(66.).px(20.).items_center().gap(12.).fill(c(PANEL));
+    if browsing {
+        bar = bar
+            .child(library_back())
+            .child(label("Library", 21., GOLD))
+            .child(space());
+    } else {
+        let preview_left = left + 22. + (mid - sw) / 2.;
+        let brand = row()
+            .w(preview_left - 20. - 12.)
+            .items_center()
+            .gap(12.)
+            .child(library_button())
+            .child(label("✦  Misa", 21., GOLD));
+        bar = bar.child(brand).child(presentation_title(s, 20.));
+    }
+    let root = col()
+        .w_full()
+        .h_full()
+        .fill(c(INK))
+        .child(bar.child(presentation_controls(s, false)));
+    if browsing {
+        return root.child(library(s, w, h - 66.));
+    }
     let mut timeline = col()
         .key("timeline")
         .w(left)
@@ -561,53 +712,26 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
                 }),
         );
     }
-    let mut controls = row()
-        .items_center()
-        .gap(8.)
-        .child(button("previous", "←", |s| s.step(-1)).label("Previous slide"))
-        .child(label(position(f, deck), 14., MUTED))
-        .child(button("next", "→", |s| s.step(1)).label("Next slide"))
-        .child(space());
-    if !s.audience_open && cfg!(target_arch = "wasm32") {
-        controls = controls.child(label("Disconnected", 14., LIVE))
-    } else if !s.audience_open {
-        controls = controls.child(control("reopen", "Reopen audience").on_press(
-            |s: &mut State, tx: &mut Tx| {
-                tx.open_shared_window(super::audience_window());
-                s.audience_open = true;
-            },
-        ))
-    } else if !p.hidden && !s.following {
-        controls =
-            controls.child(button("publish", "Go live    F", State::publish).fill(c(0x206450)));
-    } else if p.hidden {
-        controls = controls.child(label("Hidden", 16., LIVE))
-    } else {
-        controls = controls.child(button("hold", "Hold output    H", State::hold))
-    }
-    let mut center = col()
-        .w(mid)
-        .h_full()
-        .gap(12.)
-        .py(18.)
-        .child(
-            row()
-                .items_center()
-                .gap(12.)
-                .child(label(
-                    if s.following { "●  Live" } else { "Preview" },
-                    17.,
-                    if s.following { LIVE } else { WHITE },
-                ))
-                .child(label(&p.section, 14., GOLD).truncate()),
-        )
-        .child(
+    let mut center = col().w(mid).h_full().gap(12.).py(18.).child(
+        col().grow(1.).center().child(
             col()
-                .grow(1.)
-                .center()
-                .child(slide(s, f, sw, "preview").key("preview")),
-        )
-        .child(controls);
+                .w(sw)
+                .gap(10.)
+                .child(
+                    row()
+                        .items_center()
+                        .gap(12.)
+                        .child(label(
+                            if s.following { "●  Live" } else { "Preview" },
+                            17.,
+                            if s.following { LIVE } else { WHITE },
+                        ))
+                        .child(label(&p.section, 14., GOLD).truncate()),
+                )
+                .child(slide(s, f, sw, "preview").key("preview"))
+                .child(paging(s, sw)),
+        ),
+    );
     let mut strip = row().gap(8.);
     let count = ((mid / 115.).floor() as usize).max(1);
     let start = f
@@ -678,9 +802,8 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     }
     center = center.child(strip);
     let mut rail = col()
-        .w(right)
-        .h_full()
-        .py(18.)
+        .min_h(0.)
+        .grow(1.)
         .gap(12.)
         .scroll(ScrollSpec::default())
         .child(label(
@@ -729,33 +852,6 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
                 )),
         )
     };
-    rail = rail
-        .child(button("blackout", "Black screen    B", State::blackout))
-        .child(label("Up next", 16., GOLD));
-    if let Some((i, part)) = s.adjacent(1) {
-        rail = rail.child(
-            label(
-                pages(&deck.pages[i], f.theme)[part]
-                    .body
-                    .as_deref()
-                    .and_then(|b| b.lines().next())
-                    .unwrap_or(deck.pages[i].excerpt()),
-                16.,
-                WHITE,
-            )
-            .key("up-next")
-            .role("button")
-            .focusable(true)
-            .hover(c(RAISED))
-            .wrap()
-            .on_press(move |s: &mut State, tx: &mut Tx| {
-                s.step(1);
-                super::reveal(s, tx)
-            }),
-        );
-    } else {
-        rail = rail.child(label("End of presentation", 14., MUTED))
-    }
     if p.media {
         rail = rail.child(label("Original media omitted", 14., GOLD).key("media"))
     }
@@ -767,6 +863,37 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
             .child(label("Presenter notes", 16., GOLD).key("notes-heading"))
             .child(label(&p.notes, 14., MUTED).key("notes").wrap())
     }
+    let mut next = col().gap(7.).child(label("Up next", 16., GOLD));
+    if let Some((i, part)) = s.adjacent(1) {
+        let page = &deck.pages[i];
+        let excerpt = pages(page, f.theme)[part]
+            .body
+            .as_deref()
+            .and_then(|body| body.lines().next())
+            .unwrap_or(page.excerpt());
+        next = next
+            .key("up-next")
+            .role("button")
+            .label(format!("Up next: {excerpt}"))
+            .focusable(true)
+            .press_on_return()
+            .hover(c(RAISED))
+            .child(label(excerpt, 16., WHITE).wrap().max_lines(2))
+            .on_press(|s: &mut State, tx: &mut Tx| {
+                s.step(1);
+                super::reveal(s, tx)
+            });
+    } else {
+        next = next.child(label("End of presentation", 14., MUTED));
+    }
+    let rail = col()
+        .w(right)
+        .h_full()
+        .py(18.)
+        .gap(12.)
+        .child(rail)
+        .child(el().h(1.).fill(c(RAISED)))
+        .child(next.min_h(tw * 9. / 16. + 8.));
     root.child(
         row()
             .grow(1.)
@@ -784,30 +911,28 @@ fn compact(s: &State, w: f32, h: f32) -> El {
     let f = s.selected;
     let d = s.deck();
     let p = &d.pages[f.page];
-    let mut header = row().items_center().gap(8.);
-    if s.search.is_some() {
-        header = header
+    let browsing = s.search.is_some();
+    let header = row().items_center().gap(8.);
+    let header = if browsing {
+        header
             .child(library_back())
-            .child(label("Library", 17., GOLD))
-            .child(space());
+            .child(label("Library", 17., GOLD).grow(1.))
     } else {
-        header = header
+        header
+            .child(library_button())
             .child(label("✦ Misa", 17., GOLD))
-            .child(space())
-            .child(
-                control("find", "Library").on_press(|s: &mut State, tx: &mut Tx| {
-                    s.search(String::new());
-                    tx.focus_when_shown("query", false)
-                }),
-            );
-        #[cfg(target_arch = "wasm32")]
-        {
-            header = header.child(button("open-display", "Display", |_| {
-                super::web::open_display()
-            }))
-        }
-    }
-    header = header.child(button("blackout", "Black", State::blackout));
+            .child(presentation_title(s, 16.))
+    };
+    let actions = presentation_controls(s, true);
+    let single_row = w >= 570.;
+    let header = if single_row {
+        col().child(header.child(actions))
+    } else {
+        col()
+            .gap(8.)
+            .child(header)
+            .child(row().justify_end().child(actions))
+    };
     let root = col()
         .w_full()
         .h_full()
@@ -815,36 +940,18 @@ fn compact(s: &State, w: f32, h: f32) -> El {
         .gap(10.)
         .fill(c(INK))
         .child(header);
-    if s.search.is_some() {
-        return root.child(library(s, w - 20., (h - 66.).max(0.)));
+    if browsing {
+        let header_height = if single_row { 66. } else { 110. };
+        return root.child(library(s, w - 20., (h - header_height).max(0.)));
     }
-    let width = (w - 20.).min((h - 226.).max(64.) * 16. / 9.).max(1.);
-    let mut actions = row()
-        .gap(6.)
-        .items_center()
-        .child(button("previous", "←", |s| s.step(-1)).label("Previous slide"))
-        .child(label(position(f, d), 13., MUTED))
-        .child(button("next", "→", |s| s.step(1)).label("Next slide"))
-        .child(space());
-    actions = actions.child(if !s.audience_open {
-        label("Disconnected", 14., LIVE)
-    } else if p.hidden {
-        label("Hidden", 14., GOLD)
-    } else if s.following {
-        button("hold", "Hold output", State::hold)
-    } else {
-        button("publish", "Go live", State::publish).fill(c(0x206450))
-    });
-    let mut options = col().gap(8.).child(themes(f.theme));
-    if s.service.is_some() && d.kind != "service" {
-        options = options.child(button("resume", "Return to service", State::resume))
-    }
+    let reserved = if single_row { 226. } else { 270. };
+    let width = (w - 20.).min((h - reserved).max(64.) * 16. / 9.).max(1.);
     let mut cues = col()
         .min_h(0.)
         .grow(1.)
         .gap(6.)
-        .scroll(ScrollSpec::default())
-        .child(options);
+        .scroll(ScrollSpec::default());
+
     if p.media || pages(p, f.theme)[f.part].size < 40. {
         cues = cues.child(label(
             format!(
@@ -884,20 +991,24 @@ fn compact(s: &State, w: f32, h: f32) -> El {
             )
         })
         .unwrap_or_else(|| "Audience   Black screen".into());
-    root.child(label(output, 14., if s.live.is_some() { LIVE } else { MUTED }).truncate())
-        .child(
-            label(
-                format!(
-                    "{}   {}",
-                    if s.following { "Live" } else { "Preview" },
-                    d.title
-                ),
-                16.,
-                WHITE,
-            )
-            .truncate(),
-        )
-        .child(row().center().child(slide(s, f, width, "preview")))
-        .child(actions)
-        .child(cues)
+    root.child(
+        row()
+            .justify_end()
+            .child(label(output, 14., if s.live.is_some() { LIVE } else { MUTED }).truncate()),
+    )
+    .child(
+        row().justify_center().child(
+            col()
+                .w(width)
+                .gap(8.)
+                .child(label(
+                    if s.following { "●  Live" } else { "Preview" },
+                    14.,
+                    if s.following { LIVE } else { MUTED },
+                ))
+                .child(slide(s, f, width, "preview"))
+                .child(paging(s, width)),
+        ),
+    )
+    .child(cues)
 }
