@@ -214,9 +214,9 @@ fn draw_slide(
                 motion.other.iter().filter(same_text).nth(occurrence)
             };
             if let Some(target) = matched {
-                // Crossfade and wipe keep their own treatment of position-only
-                // changes. When scaling, both layers must agree on the baseline.
-                if motion.drift.is_some() || target.size != line.size {
+                // Only Magic Move carries a title between its card and a slide heading.
+                let scale_body = !line.heading && !target.heading && target.size != line.size;
+                if motion.drift.is_some() || scale_body {
                     y += (target.y - y) * motion.amount;
                     size += (target.size - size) * motion.amount;
                     let from = line_left(line, t, area, line.size);
@@ -417,6 +417,13 @@ fn projection(
         let Some(current) = current else {
             return el().size(width, width * 9. / 16.).fill(Color::BLACK);
         };
+        // Plain title cards can store their title as body text.
+        if old.effect != Transition::MagicMove
+            && !same_slide
+            && (current.page.card || other.is_some_and(|l| l.page.card))
+        {
+            return draw_slide(s, current, current.lines(), width, key, None);
+        }
         let movement = Move {
             other: other.map_or(&[][..], Layer::lines),
             other_size: other.filter(|_| same_slide).map(|l| l.layout().size),
