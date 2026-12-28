@@ -21,6 +21,8 @@ const FONTS: &[&[u8]] = &[
 const FONTS: &[&[u8]] = &[include_bytes!("../../themes/inter-latin.woff2")];
 #[cfg(not(target_arch = "wasm32"))]
 mod agent;
+#[cfg(not(target_arch = "wasm32"))]
+mod config;
 mod library;
 mod view;
 #[cfg(target_arch = "wasm32")]
@@ -135,15 +137,15 @@ struct State {
     show_hidden: bool,
 }
 #[cfg(not(target_arch = "wasm32"))]
-fn artwork_dir(library_root: &Path) -> Option<std::path::PathBuf> {
-    if let Some(explicit) = env::var_os("MISA_ARTWORK") {
-        let path = std::path::PathBuf::from(explicit);
-        if path.is_dir() {
-            return Some(path);
-        }
-    }
+fn artwork_dir(library_root: &Path, config: &config::Config) -> Option<std::path::PathBuf> {
+    let explicit = env::var_os("MISA_ARTWORK")
+        .map(std::path::PathBuf::from)
+        .or_else(|| config.artwork.clone());
     let parent = library_root.parent();
     [
+        explicit,
+        config.data.as_ref().map(|p| p.join("artwork")),
+        config.data.as_ref().map(|p| p.join("themes/service")),
         Some(library_root.join("artwork")),
         parent.map(|p| p.join("artwork")),
         parent.map(|p| p.join("themes/service")),
@@ -156,10 +158,17 @@ fn artwork_dir(library_root: &Path) -> Option<std::path::PathBuf> {
 impl State {
     #[cfg(not(target_arch = "wasm32"))]
     fn new() -> Self {
-        let root = env::var_os("MISA_LIBRARY")
+        let library_override = env::var_os("MISA_LIBRARY");
+        let mut config = config::Config::load();
+        if library_override.is_some() {
+            config.data = None;
+            config.artwork = None;
+        }
+        let root = library_override
             .map(Into::into)
+            .or_else(|| config.compiled_library())
             .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist"));
-        let art = artwork_dir(&root);
+        let art = artwork_dir(&root, &config);
         service::init_from_dir(art.as_deref());
         let decks = library::load(&root);
         let mut state = Self::from_decks(decks);
@@ -186,6 +195,9 @@ impl State {
         };
         if let Ok(name) = env::var("MISA_THEME") {
             state.selected.theme = Theme::parse(&name).expect("Unknown MISA_THEME")
+        } else if let Some(name) = config.desktop_theme {
+            state.selected.theme = Theme::parse(&name)
+                .unwrap_or_else(|| panic!("Unknown desktop_theme in config.jsonc: {name}"));
         }
         state.selected.deck = deck;
         state.selected.page = page;

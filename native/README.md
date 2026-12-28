@@ -6,13 +6,17 @@ Misa is a native Rune presenter for a computer with an extended display. It read
 
 Install rustup and uv. Rune is pinned to a Git revision and rustup selects Rust 1.99.1 inside this directory. Allow time for the first build.
 
+With a [local Misa config](../README.md#use-a-separate-slide-library), run the browser presenter once to compile the configured library. Then start the desktop app with `cargo run --locked` from `native/`. To compile the configured library without starting the browser server, pass its `presentations/` directory as `--source` and the configured output directory as `--out` to `uv run tools/presentations.py build`.
+
+To run the desktop app with the sample library from the project root, use these commands.
+
 ```sh
-uv run tools/presentations.py build
+uv run tools/presentations.py build --source examples/sample-library/presentations --out dist
 cd native
-cargo run --locked
+MISA_LIBRARY=../dist cargo run --locked
 ```
 
-Move **Misa · Audience** onto the projector and double-click it to toggle full screen. If you close the audience window, choose **Reopen audience** in the presenter. It restarts in black. Give the presenter window keyboard focus. The audience starts in black. Rebuild the library and restart Misa after editing Markdown. Set `MISA_LIBRARY` to the directory containing `catalog.json` if you use a separate library, and optionally set `MISA_ARTWORK` to a folder of service JPEGs (otherwise Misa checks `artwork/` and `themes/service/` beside the compiled library).
+Move **Misa · Audience** onto the projector and double-click it to toggle full screen. If you close the audience window, choose **Reopen audience** in the presenter. It restarts in black. Give the presenter window keyboard focus. The audience starts in black. Rebuild the library and restart the desktop app after editing Markdown. Set `MISA_LIBRARY` to a different directory containing `catalog.json` for a single launch. You can also set `MISA_ARTWORK` and `MISA_THEME` to override the configured artwork and starting theme.
 
 | Action | Control |
 | --- | --- |

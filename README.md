@@ -68,7 +68,24 @@ The presenter fetches the private library from the local server. Only the public
 
 ## Use a separate slide library
 
-Misa works with any standalone library directory that follows [FORMAT.md](FORMAT.md). Without `--data`, Misa runs against the included [sample library](examples/sample-library/README.md). Pass `--data <dir>` (or set `MISA_DATA=<dir>`) to run the server, build the offline viewer, or certify songs against your own library folder. A library only needs a `presentations/` folder, plus optional `artwork/` JPEGs and `library/` readability ledgers.
+Misa works with any slide library that follows [FORMAT.md](FORMAT.md). To use your library every time, create `~/.config/misa/config.jsonc`. Misa uses `$XDG_CONFIG_HOME/misa/config.jsonc` if set to an absolute path, or `%APPDATA%\misa\config.jsonc` on Windows when available.
+
+```jsonc
+{
+  // Folder containing presentations/ and optional library/ review files.
+  "data": "/path/to/your-library",
+  // Optional. Defaults to dist/ inside the library.
+  "out": "/path/to/your-library/dist",
+  // Optional. Misa also checks artwork/ and themes/service/ inside the library.
+  "artwork": "/path/to/your-library/themes/service",
+  // Optional. Sets the desktop app's starting theme.
+  "desktop_theme": "ink"
+}
+```
+
+Misa reads relative paths from the folder containing the config file. Run `bun run dev` to build and start the browser presenter. It compiles the library and watches the presentation files for edits. After the first build, `bun run start` and `bun run lan` use the same config. Restart Misa after editing the config.
+
+Command-line options take precedence over environment variables and config settings. Passing `--data` or setting `MISA_DATA` selects a different library and also resets the configured output and artwork paths for that launch. Use `--out` or `--artwork` to override those paths separately. Without a config or a library override, a standalone checkout uses the included [sample library](examples/sample-library/README.md).
 
 ```sh
 bun run start -- --data /path/to/your-library

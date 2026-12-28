@@ -88,10 +88,5 @@ impl Profile {
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn location() -> Option<std::path::PathBuf> {
-    use std::{env, path::PathBuf};
-    let config = env::var_os("XDG_CONFIG_HOME")
-        .or_else(|| env::var_os("APPDATA"))
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
-    Some(config.join("misa/readability.json"))
+    Some(crate::config::directory()?.join("readability.json"))
 }
