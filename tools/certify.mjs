@@ -18,6 +18,8 @@ const read = file => readFileSync(file, 'utf8')
 const load = file => JSON.parse(read(file))
 const ledger = 'library/readability-approvals.json'
 const approvals = existsSync(ledger) ? load(ledger) : {}
+const queue = 'library/readability-holds.json'
+const holds = existsSync(queue) ? load(queue) : {}
 execFileSync('uv', ['run', 'tools/presentations.py', 'build'], { stdio: 'inherit' })
 execFileSync('cargo', ['build', '--release', '--locked'], { cwd: 'native', stdio: 'inherit' })
 const songs = load('dist/catalog.json').filter(entry => entry.kind === 'song')
@@ -43,7 +45,8 @@ const results = songs.map(({ id, source, slides, file }) => {
   const combinations = new Set(rows.map(r => [r.slide, r.theme, r.preset].join('/')))
   if (combinations.size !== slides * 16 || rows.length !== combinations.size)
     throw Error('Incomplete audit for ' + id)
-  if (options.inspect.includes(id)) {
+  const inspect = options.inspect.includes(id)
+  if (inspect) {
     console.log('\n' + id)
     for (const slide of load('dist/' + file).slides) {
       const words = slide.boxes.flat().join(' ').trim().split(/\s+/)
@@ -60,7 +63,10 @@ const results = songs.map(({ id, source, slides, file }) => {
         variants.get(layout).push(row.theme + ' ' + row.preset)
       }
       console.log('Slide ' + slide.slide + (slide.hidden ? ' (hidden)' : ''))
-      for (const [text, choices] of variants) console.log('  ' + choices[0] + ' (' + choices.length + ')  ' + text)
+      for (const [text, choices] of variants) {
+        console.log('  ' + (text || '[' + (slide.type || 'no body text') + ']'))
+        console.log('    ' + (choices.length === rows.length / slides ? 'All configurations' : choices.join(', ')))
+      }
     }
   }
   const fingerprint = createHash('sha256').update(version).update(read('dist/' + file))
@@ -79,21 +85,32 @@ const results = songs.map(({ id, source, slides, file }) => {
   if (options.approve.includes(id)) {
     if (problems.size || fixed.size === slides) throw Error('Cannot approve ' + id + ' as responsive')
     approvals[id] = { fingerprint, reviewer: options.reviewer.trim(), reviewed: new Date().toISOString().slice(0, 10) }
+    delete holds[id]
   }
   const approved = approvals[id]?.fingerprint === fingerprint
+  const hold = holds[id]
+  if (hold && !approved) {
+    const label = hold.slides.length === 1 ? 'Slide' : 'Slides'
+    const previous = hold.fingerprint === fingerprint ? '' : ' (previous version)'
+    details.push(label + ' ' + hold.slides.join(', ') + previous + ' — ' + hold.reason)
+  }
   if (!approved && stale) details.push('Review expired')
   if (fixed.size) details.push('Fixed slides (' + [...fixed].join(', ') + ')')
   const status = problems.size ? 'Needs review' : fixed.size === slides ? 'Fixed layout'
-    : approved ? 'Certified' : 'Passes automated checks'
+    : approved ? 'Certified' : hold ? 'Editorial follow-up' : 'Passes automated checks'
+  if (inspect) console.log([status, ...details].join('\n'))
   return { id, source, status, fingerprint, details, checks: rows }
 })
 for (const id of [...options.approve, ...options.inspect]) if (!records.has(id)) throw Error('Unknown song version ' + id)
-if (options.approve.length) writeFileSync(ledger, JSON.stringify(approvals, null, 2) + '\n')
-const counts = ['Needs review', 'Passes automated checks', 'Certified', 'Fixed layout']
+if (options.approve.length) {
+  writeFileSync(ledger, JSON.stringify(approvals, null, 2) + '\n')
+  if (existsSync(queue)) writeFileSync(queue, JSON.stringify(holds, null, 2) + '\n')
+}
+const counts = ['Needs review', 'Editorial follow-up', 'Passes automated checks', 'Certified', 'Fixed layout']
   .map(status => [status, results.filter(song => song.status === status).length])
 const summary = counts.map(([status, count]) => status + ' — ' + count).join(' · ')
 const report = ['# Song readability', '', summary, '',
-  'Checks include hidden slides, four themes and four presets. Numbers in parentheses identify logical slides. ' +
+  'Checks include hidden slides, four themes and four presets. Editorial follow-up means the layout passed but a reviewer raised a concern. ' +
   'Open the source to inspect a finding. See [the review guide](../READABILITY.md) for sign-off.', '']
 for (const [status, count] of counts) {
   if (!count) continue

@@ -34,6 +34,7 @@ The audit covers the four presets with Paper, Ink, Advent and Contrast in Rune. 
 | Status | Meaning |
 | --- | --- |
 | Needs review | At least one automated check failed. The queue identifies the affected logical slides. |
+| Editorial follow-up | The version passed automation. A reviewer flagged a page turn, wording or an arrangement cue. Check the listed slides before approval. |
 | Passes automated checks | All measured configurations pass. Editorial approval is pending or expired. |
 | Certified | The current version passes and has a recorded editorial review. |
 | Fixed layout | Every slide is fixed. Bounds still matter, and responsive certification does not apply. |
@@ -41,7 +42,7 @@ The audit covers the four presets with Paper, Ink, Advent and Contrast in Rune. 
 ## Review one version
 
 1. Select an ID from the queue. Compare the source with the intended arrangement. Check repeats, section order, translations, hidden cues and notes. Keep each variant independent.
-2. Run `bun run certify --inspect all-my-days-pptx-25bfef66`, substituting the selected ID. The output groups identical text layouts. A slash marks a line break and a double bar marks a page turn. The number in parentheses counts configurations with that arrangement. Check each distinct turn against the sung phrases. Inspect cards, visual layouts and flagged pages in Misa.
+2. Run `bun run certify --inspect aleluya-pptx-e28ce585`, substituting the selected ID. The output groups identical text layouts and lists the themes and presets that produce each one. A slash marks a line break and a double bar marks a page turn. Check each distinct turn against the sung phrases. Inspect cards, visual layouts and flagged pages in Misa.
 3. Edit only the affected source. Preserve words, punctuation and mandatory slide breaks. Refer uncertain translations or timing to someone familiar with the arrangement. See the [single-pass review record](library/READABILITY-REVIEW.md).
 4. When the review is complete, record who approved it. Replace both placeholders in the command below. Repeat `--approve` for multiple reviewed versions.
 
@@ -49,4 +50,8 @@ The audit covers the four presets with Paper, Ink, Advent and Contrast in Rune. 
 bun run certify --approve SONG-ID --reviewer "Reviewer name"
 ```
 
-The command refuses failed versions and wholly fixed decks. Commit [the approval record](library/readability-approvals.json) with the reviewed changes. The record identifies the reviewer and the exact compiled version, rendering inputs and measured results. A change to those inputs expires approval on the next run. No automatic build grants approval. For a mixed deck, the report lists fixed slides separately. Review these visually, since the responsive line limit does not apply to them.
+The command refuses failed versions and wholly fixed decks. After you resolve a concern, approval removes that version from the [editorial queue](library/readability-holds.json). Commit the queue and [approval record](library/readability-approvals.json) with the reviewed changes.
+
+Each decision identifies the reviewer and the exact compiled version, rendering inputs and measured results. Changes to those inputs expire approvals. Open concerns remain visible with the previous version's slide numbers until a reviewer resolves them. The `--check` exit code covers automated failures and expired approvals. Editorial follow-up alone does not fail it.
+
+For a mixed deck, the report lists fixed slides separately. Review these visually, since the responsive line limit does not apply to them.
