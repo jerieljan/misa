@@ -499,25 +499,20 @@ const PLAY_ICON: Icon = Icon {
     view: 24.,
     body: r#"<path d="M6 3.5 21 12 6 20.5Z" fill="currentColor"/>"#,
 };
-const HOLD_ICON: Icon = Icon {
-    name: "hold-output",
+const FREEZE_ICON: Icon = Icon {
+    name: "snowflake",
     view: 24.,
-    body: r#"<path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>"#,
+    body: r#"<path d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3.34 7l17.32 10M3.6 10.6l4.07-1.1-1.1-4.1M17.43 18.6l-1.1-4.1 4.07-1.1M3.34 17 20.66 7M3.6 13.4l4.07 1.1-1.1 4.1M17.43 5.4l-1.1 4.1 4.07 1.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
 const STOP_ICON: Icon = Icon {
     name: "stop",
     view: 24.,
     body: r#"<rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/>"#,
 };
-const LOCK_ICON: Icon = Icon {
-    name: "lock",
+const FOLLOW_ICON: Icon = Icon {
+    name: "follow-selection",
     view: 24.,
-    body: r#"<path d="M7 10V7a5 5 0 0 1 10 0v3M4 10h16v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>"#,
-};
-const UNLOCK_ICON: Icon = Icon {
-    name: "unlock",
-    view: 24.,
-    body: r#"<path d="M7 10V7a5 5 0 0 1 10 0M4 10h16v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>"#,
+    body: r#"<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/>"#,
 };
 const DISPLAY_ICON: Icon = Icon {
     name: "audience-display",
@@ -922,58 +917,63 @@ fn audience_preview(s: &State, cx: &Cx<State>, width: f32) -> El {
     )
 }
 
-fn playback_label(s: &State) -> El {
-    let (name, color) = match s.playback {
-        _ if s.deck().pages[s.selected.page].hidden => ("Hidden slide", GOLD),
-        Playback::Locked => ("●  Locked live", LIVE),
-        Playback::Live => ("●  Live", LIVE),
-        Playback::Preview if s.live.is_some() => ("Paused", GOLD),
-        Playback::Preview => ("Preview", MUTED),
-    };
-    row().w(114.).center().child(label(name, 15., color))
-}
-
 fn playback_controls(s: &State) -> El {
-    let hidden = s.deck().pages[s.selected.page].hidden;
-    let inactive = |symbol: &'static Icon| {
-        el().size(36., 36.)
-            .center()
-            .child(icon(symbol, 19.).color(c(0x586678)))
-    };
-    let lock = match s.playback {
-        Playback::Locked => icon_control("unlock", "Unlock", &UNLOCK_ICON)
-            .fill(c(0x206450))
-            .on_press(move |s: &mut State, _: &mut Tx| {
-                s.playback = if hidden {
-                    Playback::Preview
-                } else {
-                    Playback::Live
-                };
-            }),
-        Playback::Live => icon_control("lock", "Lock", &LOCK_ICON)
-            .help("Keep selections live when switching presentations or themes")
-            .on_press(|s: &mut State, _: &mut Tx| s.playback = Playback::Locked),
-        Playback::Preview => inactive(&LOCK_ICON),
-    };
-    let transport = match s.playback {
-        Playback::Live => icon_control("pause", "Pause", &HOLD_ICON)
-            .on_press(|s: &mut State, _: &mut Tx| s.pause()),
-        Playback::Locked => inactive(&HOLD_ICON),
-        Playback::Preview if !hidden && s.search.is_none() => {
-            icon_control("play", "Play", &PLAY_ICON)
-                .fill(c(0x206450))
-                .on_press(State::play)
+    const BLUE: u32 = 0x91abff;
+    const PURPLE: u32 = 0xd4a0ff;
+    let (name, marker, color, border) = match s.playback {
+        Playback::Preview if s.live.is_none() => {
+            return control_frame("start", "Start")
+                .size(239., 44.)
+                .gap(6.)
+                .radius(11.)
+                .fill(c(0x147354))
+                .hover(c(0x18825f))
+                .press(c(0x10563f))
+                .press_on_return()
+                .child(icon(&PLAY_ICON, 19.).color(c(WHITE)))
+                .child(label("Start", 15., WHITE))
+                .on_press(State::play);
         }
-        Playback::Preview => inactive(&PLAY_ICON),
+        Playback::Preview => ("Frozen", icon(&FREEZE_ICON, 18.).color(c(BLUE)), BLUE, BLUE),
+        Playback::Live => (
+            "Live",
+            el().size(12., 12.).radius(6.).fill(c(LIVE)),
+            LIVE,
+            GOLD,
+        ),
+        Playback::Following => (
+            "Following",
+            icon(&FOLLOW_ICON, 18.).color(c(PURPLE)),
+            PURPLE,
+            PURPLE,
+        ),
     };
-    let stop = if s.live.is_some() || s.playback != Playback::Preview {
-        icon_control("stop", "Stop", &STOP_ICON)
-            .fill(c(0x78383d))
-            .help("Stop and return to black")
-            .on_press(|s: &mut State, _: &mut Tx| s.blackout())
-    } else {
-        inactive(&STOP_ICON)
-    };
+    let following = s.playback == Playback::Following;
+    let follow = icon_control("follow", "Follow", &FOLLOW_ICON)
+        .fill(c(if following { 0x624084 } else { RAISED }))
+        .hover(c(if following { 0x79519e } else { 0x40526b }))
+        .help(if following {
+            "Return to Live"
+        } else {
+            "Follow selections across presentations and themes"
+        })
+        .on_press(|s: &mut State, _: &mut Tx| s.toggle_follow());
+    let frozen = s.playback == Playback::Preview;
+    let freeze = icon_control("freeze", "Freeze", &FREEZE_ICON)
+        .fill(c(if frozen { 0x355ac4 } else { RAISED }))
+        .hover(c(if frozen { 0x4169d0 } else { 0x40526b }))
+        .help(if frozen { "Return to Live" } else { "Freeze" })
+        .on_press(|s: &mut State, tx: &mut Tx| {
+            if s.playback == Playback::Preview {
+                s.play(tx);
+            } else {
+                s.freeze();
+            }
+        });
+    let stop = icon_control("stop", "Stop", &STOP_ICON)
+        .fill(c(0x78383d))
+        .help("Stop and return to black")
+        .on_press(|s: &mut State, _: &mut Tx| s.blackout());
     row()
         .key("playback")
         .role("group")
@@ -983,10 +983,17 @@ fn playback_controls(s: &State) -> El {
         .gap(3.)
         .radius(11.)
         .fill(c(INK))
-        .border(1., c(GOLD))
-        .child(playback_label(s))
-        .child(lock)
-        .child(transport)
+        .border(1., c(border))
+        .child(
+            row()
+                .w(114.)
+                .center()
+                .gap(6.)
+                .child(marker)
+                .child(label(name, 15., color)),
+        )
+        .child(follow)
+        .child(freeze)
         .child(stop)
 }
 

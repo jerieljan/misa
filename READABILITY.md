@@ -17,7 +17,7 @@ On lyric slides, the small song title stays at the bottom even when the number o
 
 Under **Lines**, the left number guides page balance. The right number sets the maximum for responsive pages. Both accept 1 to 8 lines. Drag the left handle to set **Min** and the right handle to set **Text**. Both range from 5% to 18% in half-point steps. The preview updates as you drag. The controls keep the target and limit in order. Adjust any value to customize the profile. The browser saves it for the current site. Desktop saves it in the user's Misa configuration directory. Rehearsal leaves these preferences alone.
 
-Changing readability returns to the first part of the selected slide. Misa holds the audience page until **Play**, except when **Lock** is active. In that case changes go live immediately. All connected displays receive the same part and measured lines. An audience computer cannot independently advance or reflow it.
+Changing readability returns to the first part of the selected slide. Misa holds the audience page until you select the blue **Freeze** button, except when **Follow** is active. In that case changes go live immediately. All connected displays receive the same part and measured lines. An audience computer cannot independently advance or reflow it.
 
 If Misa cannot meet both limits while keeping a composition intact, it warns the presenter. As a last resort it reduces text below the minimum to avoid losing words. Inspect the original and consider editing the arrangement before using it. Fixed slides retain their authored coordinates even when text exceeds the canvas.
 

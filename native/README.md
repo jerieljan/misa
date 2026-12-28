@@ -19,14 +19,14 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 | Search titles, filenames or text | / then type, ↑ ↓ to choose, Enter to open, Esc to cancel |
 | Adjust readability | Choose **Aa** to set a preset, line counts and text sizes. Click outside the popover or press Escape to close it. |
 | Change versions or switch themes | Use the header controls or choose a source file in the library |
-| Show the preview | Play or F |
-| Keep presenting across song, version and theme changes | Lock while live. Unlock to restore automatic pauses. |
-| Hold the current output while browsing other slides | Pause or H while unlocked |
+| Show the preview | Start, or press Freeze again to resume. F works for both. |
+| Keep presenting across song, version and theme changes | Choose Follow while live or frozen. Choose it again to return to Live. |
+| Hold the current output while browsing other slides | Freeze or H, including while following |
 | Advance or go back | Space, arrows, Page Up or Page Down, section names or thumbnails |
 | Return to a saved service after a song | R |
-| Return to black and preview | Stop or B. This also clears the lock. While typing in search, use the button. |
+| Return to black and preview | Stop or B. This also ends Following. While typing in search, use the button. |
 
-The selected transition applies to slide changes, text resizing, Play from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes pauses the output until you press F. With **Lock** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While locked, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
+The selected transition applies to slide changes, text resizing, Start from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes freezes the output until you select the blue **Freeze** button or press F. With **Follow** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While following, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 
 Paper, Ink and Ember use Inter. Advent, Contrast, Vine, Paschal and Parol use Source Serif 4 for the body. Allo uses the bundled Allo Variable face. All nine themes support [responsive lyrics](../READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
 
@@ -41,7 +41,7 @@ $app --scene live --snap ../dist/presenter.png --tree ../dist/presenter.json --s
 $app --window audience --scene live --size 1920x1080 --scale 1 --snap ../dist/audience.png
 $app --scene library --size 960x640 --snap ../dist/search.png
 $app rehearse inspect f next / 'type=All My Days' enter f next r f b
-$app rehearse f click=lock / 'type=All My Days' enter next r click=unlock click=pause click=stop
+$app rehearse click=start click=follow / 'type=All My Days' enter next r click=follow click=freeze click=stop
 $app rehearse f finish b > ../dist/service.jsonl
 $app rehearse audit > ../dist/audit.jsonl
 ```

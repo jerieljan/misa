@@ -94,7 +94,7 @@ pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
 fn report(s: &State, command: &str) {
     println!(
         "{}",
-        json!({"action":command,"preview":describe(s,s.selected),"audience":s.live.map(|f|describe(s,f)),"following":s.playback != super::Playback::Preview,"locked":s.playback == super::Playback::Locked,"search":s.search,"matches":s.search.as_ref().map(|_|s.results.len())})
+        json!({"action":command,"preview":describe(s,s.selected),"audience":s.live.map(|f|describe(s,f)),"following":s.playback != super::Playback::Preview,"locked":s.playback == super::Playback::Following,"search":s.search,"matches":s.search.as_ref().map(|_|s.results.len())})
     );
 }
 

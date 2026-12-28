@@ -103,7 +103,7 @@ const REMOTE_DECK: usize = usize::MAX;
 enum Playback {
     Preview,
     Live,
-    Locked,
+    Following,
 }
 
 struct State {
@@ -245,7 +245,7 @@ impl State {
             ..self.selected
         });
         self.search = None;
-        self.follow_or_pause();
+        self.follow_or_freeze();
     }
     fn show(&mut self, frame: Option<Frame>, remote: Option<Deck>, effect: Transition) {
         self.live_outgoing =
@@ -297,16 +297,24 @@ impl State {
             }
         }
     }
-    fn pause(&mut self) {
-        if self.playback == Playback::Live {
-            self.playback = Playback::Preview;
+    fn freeze(&mut self) {
+        self.playback = Playback::Preview;
+    }
+    fn toggle_follow(&mut self) {
+        if self.playback == Playback::Following {
+            self.playback = Playback::Live;
+        } else {
+            if self.playback == Playback::Preview {
+                self.publish();
+            }
+            self.playback = Playback::Following;
         }
     }
-    fn follow_or_pause(&mut self) {
-        if self.playback == Playback::Locked {
+    fn follow_or_freeze(&mut self) {
+        if self.playback == Playback::Following {
             self.publish();
         } else {
-            self.pause();
+            self.freeze();
         }
     }
     fn blackout(&mut self) {
@@ -341,7 +349,7 @@ impl State {
             part: 0,
             ..self.selected
         });
-        self.follow_or_pause();
+        self.follow_or_freeze();
     }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {
@@ -355,7 +363,7 @@ impl State {
                 part,
                 ..self.selected
             });
-            self.follow_or_pause();
+            self.follow_or_freeze();
         }
     }
     fn go(&mut self, i: usize) {
@@ -369,7 +377,9 @@ impl State {
         });
         self.strip_offset = 0;
         if self.deck().pages[i].hidden {
-            self.pause();
+            if self.playback == Playback::Live {
+                self.freeze();
+            }
         } else if self.playback != Playback::Preview {
             self.publish()
         }
@@ -495,7 +505,7 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                 }
                 "f" => s.play(tx),
                 "b" => s.blackout(),
-                "h" => s.pause(),
+                "h" => s.freeze(),
                 " " if matches!(
                     tx.focused(),
                     Some(
@@ -511,6 +521,10 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                             | "version"
                             | "resume"
                             | "open-display"
+                            | "start"
+                            | "follow"
+                            | "freeze"
+                            | "stop"
                     )
                 ) =>
                 {
