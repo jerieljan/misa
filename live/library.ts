@@ -1,4 +1,4 @@
-import { markChoruses } from '../viewer/render.mjs'
+import { byGroupTitle, markChoruses } from '../viewer/render.mjs'
 
 export type Page = {
   slide: number
@@ -38,7 +38,7 @@ const fold = (s: string) =>
 export function indexLibrary(decks: Deck[]) {
   const groups = new Map<string, Deck[]>()
   const index = decks
-    .sort((a, b) => a.title.localeCompare(b.title))
+    .sort(byGroupTitle(decks))
     .map((deck) => {
       if (deck.kind === 'song') markChoruses(deck.slides)
       const key = group(deck)

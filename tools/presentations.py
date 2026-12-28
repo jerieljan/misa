@@ -256,8 +256,8 @@ def browse(root, out, catalog):
     from urllib.parse import quote
     base = Path(relpath(root.resolve(), out.resolve()))
     lines = ["# Editable presentations", "",
-             "Each link opens a full Markdown file. Song groups are suggested by title. "
-             "The first item in a group has no special status.", ""]
+             "Each link opens a full Markdown file. The preferred arrangement appears first "
+             "in each reviewed song group.", ""]
     for kind in sorted({r["kind"] for r in catalog}):
         lines.extend([f"## {kind.title()}", ""])
         groups = defaultdict(list)
@@ -276,7 +276,7 @@ def browse(root, out, catalog):
 
 
 def build(root, out):
-    docs, catalog, index = {}, [], defaultdict(list)
+    docs, catalog = {}, []
     for path in sorted(root.rglob("*.md")):
         try:
             doc = compile_text(path.read_text(encoding="utf8"))
@@ -287,17 +287,36 @@ def build(root, out):
             row = {k:doc[k] for k in ("id", "kind", "title", "group", "aliases", "tags", "language", "use") if k in doc}
             row.update(source=path.relative_to(root).as_posix(), slides=len(doc["slides"]), file=f"decks/{uid}.json")
             catalog.append(row)
-            terms = [doc["title"], doc.get("use", ""), *doc.get("aliases", []), *doc.get("tags", [])]
-            for slide in doc["slides"]:
-                terms.extend([slide.get("heading", ""), slide["sectionName"] or "", slide.get("use", "")])
-                terms.extend(line for box in slide["boxes"] for line in box)
-            for word in sorted(set(fold(" ".join(terms)).split())):
-                index[word].append(uid)
         except Exception as exc:
             raise ValueError(f"{path}: {exc}") from exc
     if not docs:
         raise ValueError(f"No presentations in {root}")
-    for uid, doc in docs.items():
+    # Keep the preferred song first for equal search results in every player.
+    # Swapping only within a group preserves the order of unrelated decks.
+    choices = root / "song" / "preferred.json"
+    if choices.exists():
+        first = read(choices)
+        for group, uid in first.items():
+            doc = docs.get(uid)
+            if not doc or doc["kind"] != "song" or doc.get("group") != group:
+                raise ValueError(f"{choices}: {uid} is not a song in {group}")
+        starts = {}
+        for pos, row in enumerate(catalog):
+            group = row.get("group")
+            if row["kind"] == "song" and group in first:
+                start = starts.setdefault(group, pos)
+                if row["id"] == first[group]:
+                    catalog[pos], catalog[start] = catalog[start], row
+    index = defaultdict(list)
+    for row in catalog:
+        uid = row["id"]
+        doc = docs[uid]
+        terms = [doc["title"], doc.get("use", ""), *doc.get("aliases", []), *doc.get("tags", [])]
+        for slide in doc["slides"]:
+            terms.extend([slide.get("heading", ""), slide["sectionName"] or "", slide.get("use", "")])
+            terms.extend(line for box in slide["boxes"] for line in box)
+        for word in sorted(set(fold(" ".join(terms)).split())):
+            index[word].append(uid)
         write(out / "decks" / f"{uid}.json", doc)
     write(out / "catalog.json", catalog)
     write(out / "search.json", dict(sorted(index.items())))

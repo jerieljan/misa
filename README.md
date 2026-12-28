@@ -69,7 +69,7 @@ bun tools/build-viewer.mjs
 
 The bundler replaces `Viewer.html` each time.
 
-[Browse editable presentations](dist/INDEX.md) · [Review migration issues](library/REVIEW.md) · [Compare song versions](library/VARIANTS.md)
+[Browse editable presentations](dist/INDEX.md) · [Review migration issues](library/REVIEW.md) · [Song replacements and retained arrangements](library/SONG-CLEANUP.md)
 
 Edit the Markdown files in `presentations/`. The browse page updates when you build. Start with [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) for named sections or [Mass](presentations/service/mass-key-ab734e1a.md) for a service.
 

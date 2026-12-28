@@ -2,7 +2,7 @@
 
 See [Project foundations](FOUNDATIONS.md) for the design decisions behind this format. The local browse page and JSON indexes become available after the first [build](README.md).
 
-[Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Mass](presentations/service/mass-key-ab734e1a.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-pptx-e879b05d.md)
+[Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Mass](presentations/service/mass-key-ab734e1a.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-6-pptx-18fd5465.md)
 
 Edit Markdown in `presentations/`. Each file contains one complete text presentation. Songs, prayers, announcements and whole services follow the same rules. The file's identity comes from its `id`, so moving or renaming it does not break references. Keep the ID when revising a presentation. Give each new variation a new ID.
 
@@ -40,9 +40,11 @@ By default, sections play once in file order. Optional YAML such as `order: [Wel
 
 ## Group variations
 
-Within a `kind`, set the same optional `group` value on related files. Each has its own words, ID, title, cues, metadata and order. A group only affects browsing. There is no parent, preferred sibling or inheritance. Changing or removing one arrangement leaves every other one intact.
+Within a `kind`, set the same optional `group` value on related files. Each has its own words, ID, title, cues, metadata and order. A group only affects browsing. Each arrangement stands on its own. Keep versions with different verses, translations or performance order. For a styling change, edit the theme or existing file.
 
-For example, [the Keynote version](presentations/song/tanging-yaman/tanging-yaman-key-3adf690f.md) and [a PowerPoint version](presentations/song/tanging-yaman/tanging-yaman-2-pptx-f0b6b9ad.md) of Tanging Yaman both specify `group: tangingyaman`. Initial groups come from normalized titles and need human review. Assign a different group if two unrelated compositions share a title. Keep the same group across folders when useful.
+[Preferred songs](presentations/song/preferred.json) maps a song group to the ID that should appear first when browsing or when search results tie. Update or remove that entry before retiring a preferred song. The build checks that the ID belongs to the group. Search can still select another arrangement if it matches more closely.
+
+For example, [the Keynote version](presentations/song/tanging-yaman/tanging-yaman-key-3adf690f.md) and [a PowerPoint version](presentations/song/tanging-yaman/tanging-yaman-3-pptx-4524772b.md) of Tanging Yaman both specify `group: tangingyaman`. Initial groups come from normalized titles and need human review. Assign a different group if two unrelated compositions share a title. Keep the same group across folders when useful.
 
 Use `aliases` and `tags` as lists of strings, and `language`, `use` and `theme` as optional text. Quote YAML strings that resemble dates, numbers or booleans. IDs use lowercase ASCII letters, digits, hyphens and underscores, starting with a letter or digit.
 

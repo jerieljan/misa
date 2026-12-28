@@ -1,4 +1,14 @@
 import {paginate} from '../tools/paginate.mjs'
+// Use one sort key for all arrangements so spelling and punctuation
+// differences cannot undo the catalog's preferred order.
+export function byGroupTitle(decks){
+  const titles=new Map()
+  for(const d of decks){
+    if(d.kind==='song' && d.group && !titles.has(d.group))titles.set(d.group,d.title)
+  }
+  const title=d=>d.kind==='song' ? titles.get(d.group)??d.title : d.title
+  return (a,b)=>title(a).localeCompare(title(b))
+}
 export const el = (tag, text, cls) => {
   const node = document.createElement(tag)
   if (text != null) node.textContent = text

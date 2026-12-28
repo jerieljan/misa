@@ -56,7 +56,7 @@ async function refresh() {
 }
 let timer: NodeJS.Timeout
 watch('presentations', { recursive: true }, (_, file) => {
-  if (file && !file.endsWith('.md')) return
+  if (file && !file.endsWith('.md') && !file.endsWith('preferred.json')) return
   clearTimeout(timer)
   timer = setTimeout(refresh, 180)
 })

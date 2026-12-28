@@ -11,7 +11,7 @@ The goal is to keep parish presentations readable, searchable and editable even 
 | Use one general-purpose format | A prayer, hymn, announcement and full service can all use named sections, text boxes and slide cues. A simple presentation needs no musical vocabulary. |
 | Store Markdown with a YAML header | People and agents can read the words, search files and review changes in Git without running the viewer. The compiler turns this limited dialect into JSON for software. |
 | Give each presentation a stable ID | Keep the ID when fixing text, changing the title or moving a file. A new variation gets its own ID. Imported IDs reflect old filenames for traceability. New IDs can be short and descriptive. |
-| Keep variations independent | Copy the text and cues into each variant. An edit to one version should have a visible, local effect in Git. Accept duplication until maintaining it becomes a demonstrated problem. |
+| Keep variations independent | Keep different arrangements self-contained. Retire copies that only change styling or minor wording so each arrangement needs one editorial review. |
 | Use named sections for local repetition | A section can span several slides and appear more than once in the same file. Names are free text. The player never has to guess where a chorus belongs. |
 | Preserve authored breaks and allow extra pages | The author controls timing. The player can split an oversized slide to fit the screen. A theme change should never rewrite the source. |
 | Keep appearance in shared themes | A single style change can affect hundreds of presentations. Preserve meaningful text breaks and labels in the content. Keep fonts, colors and backgrounds in the viewer. |
@@ -23,9 +23,9 @@ The goal is to keep parish presentations readable, searchable and editable even 
 - **Repeating a refrain within a song** — Reference its name again in the file's `order`. [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) uses one refrain three times.
 - **Keeping a shorter version alongside the full one** — Give it a separate file and ID, including its own text and order. Set the same `kind` and `group` on both. The viewer offers a version selector. Neither file inherits anything from the other.
 - **Using one song at different points in Mass** — Open the same deck when needed. A different use alone does not require another copy. A reusable service plan with song assignments remains a future option.
-- **Showing a translation alongside the original** — Keep the two boxes on the same slide, as in [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-pptx-e879b05d.md). A translation performed separately can have its own deck.
+- **Showing a translation alongside the original** — Keep the two boxes on the same slide, as in [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-6-pptx-18fd5465.md). A translation performed separately can have its own deck.
 
-A group is a browsing aid. Similar titles, similar words and a shared liturgical purpose are clues for review. None establishes that two files are interchangeable. There is no automatic choice of a preferred arrangement.
+A group is a browsing aid. Similar titles, similar words and a shared liturgical purpose are clues for review. None establishes that two files are interchangeable. For equivalent songs prefer the Keynote original, then the highest numbered copy, then the most recently modified source. Check the visible sequence and the hidden lyrics before deciding. See the [replacement register](library/SONG-CLEANUP.md) and [preferred arrangements](presentations/song/preferred.json). This cleanup applies only to songs.
 
 ## How the files fit together
 

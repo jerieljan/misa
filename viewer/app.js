@@ -1,4 +1,4 @@
-import {el,markChoruses,renderer} from './render.mjs'
+import {byGroupTitle,el,markChoruses,renderer} from './render.mjs'
 const $ = id => document.getElementById(id)
 const icons = {
   search:'M17 17l5 5 M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
@@ -30,7 +30,7 @@ for(const d of decks){
   d.key=d.kind+'-'+(d.group||d.id)
   d.terms=fold([d.title,d.source,d.use,...d.aliases||[],...d.tags||[],...d.slides.flatMap(s=>[s.heading,s.sectionName,s.use,...s.boxes.flat()])].join(' '))
 }
-decks.sort((a,b)=>a.title.localeCompare(b.title))
+decks.sort(byGroupTitle(decks))
 let paint, deck, service, pages=[], index=0, live=false
 const positions=new Map()
 const visibleGroups = new Map()
