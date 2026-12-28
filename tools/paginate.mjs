@@ -6,7 +6,7 @@
 export function paginate(slide, fits) {
   if (fits(slide)) return [slide]
   // Parallel boxes and visual compositions need their alignment preserved.
-  if (slide.boxes.length !== 1 || slide.media?.length) {
+  if (slide.layout === 'keep-together' || slide.layout === 'fixed' || slide.boxes.length !== 1 || slide.media?.length) {
     return [{ ...slide, needsReview: true }]
   }
   const lines = slide.boxes[0]

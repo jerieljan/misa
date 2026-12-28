@@ -9,6 +9,10 @@ extern "C" {
     #[wasm_bindgen(js_namespace = misa)]
     fn display() -> bool;
     #[wasm_bindgen(js_namespace = misa)]
+    pub fn readability() -> String;
+    #[wasm_bindgen(js_namespace = misa, js_name = saveReadability)]
+    pub fn save_readability(data: &str) -> bool;
+    #[wasm_bindgen(js_namespace = misa)]
     fn catalog() -> String;
     #[wasm_bindgen(js_namespace = misa)]
     fn send(frame: &str);
@@ -48,32 +52,15 @@ fn parse(data: &str) -> Vec<Deck> {
     library::parse(values)
 }
 
-// Construct the public projection explicitly. Never serialize the original deck or notes.
 pub fn publish(s: &State) {
     let d = s.deck();
-    let p = &d.pages[s.selected.page];
-    let part = &super::layout::pages(p, s.selected.theme)[s.selected.part];
-    let boxes = part
-        .body
-        .as_ref()
-        .map_or_else(|| p.boxes.clone(), |text| vec![text.clone()]);
-    let theme = s.selected.theme;
-    let heading = if p.heading.is_empty() && theme.plain() {
-        &p.song_title
-    } else {
-        &p.heading
-    };
-    let public = json!({
-        "id":d.id, "kind":d.kind, "title":d.title, "theme":theme.id(), "transition":s.transition.name(),
-        "page":{
-            "slide":p.number, "part":s.selected.part+1, "heading":heading,
-            "type":if p.card{"card"}else{"text"},
-            "chorus":p.chorus, "omittedMedia":p.media,
-            "boxes":boxes.iter().map(|b|b.split('\n').collect::<Vec<_>>()).collect::<Vec<_>>(),
-            "footer":[p.footer]
-        }
-    });
-    send(&public.to_string());
+    let f = s.selected;
+    let p = &d.pages[f.page];
+    let layouts = super::layout::pages(p, f.theme, f.profile);
+    send(
+        &super::projection::encode(d, p, f.theme, s.transition, f.part, &layouts[f.part])
+            .to_string(),
+    );
 }
 
 pub fn blackout(effect: Transition) {
@@ -86,7 +73,7 @@ pub fn receive(event: &str, data: String) {
     APP.with(|app| {
         app.get().unwrap().update(move |s, _| match event.as_str() {
             "frame" => {
-                let Ok(mut v) = serde_json::from_str::<Value>(&data) else {
+                let Ok(v) = serde_json::from_str::<Value>(&data) else {
                     return;
                 };
                 let effect = Transition::parse(v["transition"].as_str().unwrap_or_default());
@@ -94,15 +81,7 @@ pub fn receive(event: &str, data: String) {
                     s.show(None, None, effect);
                     return;
                 }
-                let page = v["page"].take();
-                if !page["boxes"].is_array() || page["slide"].as_u64().is_none() {
-                    return;
-                }
-                let Some(theme) = v["theme"].as_str().and_then(super::Theme::parse) else {
-                    return;
-                };
-                v["slides"] = json!([page]);
-                let Some(deck) = library::parse(vec![v]).pop() else {
+                let Some((deck, theme)) = super::projection::decode(v) else {
                     return;
                 };
                 s.show(
@@ -110,6 +89,7 @@ pub fn receive(event: &str, data: String) {
                         deck: super::REMOTE_DECK,
                         page: 0,
                         theme,
+                        profile: s.selected.profile,
                         part: 0,
                     }),
                     Some(deck),
@@ -133,6 +113,7 @@ pub fn receive(event: &str, data: String) {
                         deck: id,
                         page: i,
                         theme: s.selected.theme,
+                        profile: s.selected.profile,
                         part: 0,
                     };
                 }

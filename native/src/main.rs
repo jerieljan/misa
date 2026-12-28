@@ -1,6 +1,15 @@
 mod advent;
 mod layout;
+mod projection;
+mod readability;
 use layout::Theme;
+use readability::Profile;
+#[cfg(not(target_arch = "wasm32"))]
+const FONTS: &[&[u8]] = &[
+    include_bytes!("../../themes/inter-latin.woff2"),
+    include_bytes!("../../themes/SourceSerif4.ttf"),
+];
+#[cfg(target_arch = "wasm32")]
 const FONTS: &[&[u8]] = &[include_bytes!("../../themes/inter-latin.woff2")];
 #[cfg(not(target_arch = "wasm32"))]
 mod agent;
@@ -20,6 +29,7 @@ struct Frame {
     deck: usize,
     page: usize,
     theme: Theme,
+    profile: Profile,
     part: usize,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -71,6 +81,8 @@ struct State {
     remote: Option<Deck>,
     sky: std::cell::OnceCell<Pixels>,
     selected: Frame,
+    settings_open: bool,
+    save_failed: bool,
     live: Option<Frame>,
     transition: Transition,
     preview_outgoing: Option<Outgoing>,
@@ -135,6 +147,7 @@ impl State {
             deck,
             page,
             theme: Theme::Paper,
+            profile: Profile::load(),
             part: 0,
         };
         Self {
@@ -142,6 +155,8 @@ impl State {
             remote: None,
             sky: Default::default(),
             selected,
+            settings_open: false,
+            save_failed: false,
             live: None,
             transition: Transition::None,
             preview_outgoing: None,
@@ -279,6 +294,18 @@ impl State {
         }
         self.playback = Playback::Preview;
     }
+    fn readability(&mut self, profile: Profile) {
+        if profile == self.selected.profile {
+            return;
+        }
+        self.save_failed = !profile.save();
+        self.select(Frame {
+            profile,
+            part: 0,
+            ..self.selected
+        });
+        self.follow_or_pause();
+    }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {
             let part = if self.selected.theme.plain() && theme.plain() {
@@ -314,7 +341,7 @@ impl State {
         let f = self.selected;
         let d = self.deck();
         if let Some(part) = f.part.checked_add_signed(delta)
-            && part < layout::pages(&d.pages[f.page], f.theme).len()
+            && part < layout::pages(&d.pages[f.page], f.theme, f.profile).len()
         {
             return Some((f.page, part));
         }
@@ -322,7 +349,7 @@ impl State {
         Some((
             i,
             if delta < 0 {
-                layout::pages(&d.pages[i], f.theme).len() - 1
+                layout::pages(&d.pages[i], f.theme, f.profile).len() - 1
             } else {
                 0
             },
@@ -384,8 +411,9 @@ impl State {
         if let Some(saved) = self.service
             && self.deck().kind != "service"
         {
-            let part = if self.selected.theme == saved.theme
-                || (self.selected.theme.plain() && saved.theme.plain())
+            let part = if self.selected.profile == saved.profile
+                && (self.selected.theme == saved.theme
+                    || (self.selected.theme.plain() && saved.theme.plain()))
             {
                 saved.part
             } else {
@@ -414,6 +442,7 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
         }
     } else {
         match &e.key {
+            Key::Escape if s.settings_open => s.settings_open = false,
             Key::Right | Key::Down | Key::PageDown => s.step(1),
             Key::Left | Key::Up | Key::PageUp => s.step(-1),
             Key::Text(t) => match t.to_lowercase().as_str() {
@@ -426,7 +455,20 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                 "h" => s.pause(),
                 " " if matches!(
                     tx.focused(),
-                    Some("find" | "theme" | "transition" | "version" | "resume" | "open-display")
+                    Some(
+                        "readability"
+                            | "profile"
+                            | "preferred"
+                            | "maximum"
+                            | "size"
+                            | "minimum"
+                            | "find"
+                            | "theme"
+                            | "transition"
+                            | "version"
+                            | "resume"
+                            | "open-display"
+                    )
                 ) =>
                 {
                     return false;
@@ -482,6 +524,7 @@ fn main() {
 
         scenes: &[
             ("live", State::publish),
+            ("readability", |s| s.settings_open = true),
             ("black", State::blackout),
             ("library", |s| s.search("Adeste".into())),
         ],

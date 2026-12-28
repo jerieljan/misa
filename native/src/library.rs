@@ -24,11 +24,14 @@ pub struct Deck {
 }
 pub struct Page {
     pub terms: String,
-    pub layouts: [std::cell::OnceCell<Vec<super::layout::Layout>>; 4],
+    pub layouts: super::layout::Cache,
+    pub mode: super::layout::Mode,
+    pub placements: Vec<super::layout::Placement>,
+    pub projected: Option<std::rc::Rc<Vec<super::layout::Layout>>>,
     pub boxes: Vec<String>,
     pub chorus: bool,
     pub card: bool,
-    pub song: bool,
+    pub intentional_blank: bool,
     pub song_title: String,
     pub number: usize,
     pub section: String,
@@ -206,9 +209,18 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
             }
             pages.push(Page {
                 layouts: Default::default(),
+                projected: None,
+                mode: match slide["layout"].as_str() {
+                    Some("fixed") => super::layout::Mode::Fixed,
+                    Some("keep-together") => super::layout::Mode::Together,
+                    Some("responsive") => super::layout::Mode::Responsive,
+                    _ if song && !card && !boxes.is_empty() => super::layout::Mode::Responsive,
+                    _ => super::layout::Mode::Auto,
+                },
+                placements: serde_json::from_value(slide["placements"].clone()).unwrap_or_default(),
                 card,
+                intentional_blank: slide["type"] == "no-text",
                 chorus,
-                song,
                 song_title: if song && slide["heading"].is_null() && (card || !boxes.is_empty()) {
                     field(entry, "title")
                 } else {

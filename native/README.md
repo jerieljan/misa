@@ -17,6 +17,7 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 | Action | Control |
 | --- | --- |
 | Search titles, filenames or text | / then type, ↑ ↓ to choose, Enter to open, Esc to cancel |
+| Adjust readability | Choose **Aa** to set a preset, line counts and text sizes. Use **Done** or Escape to close the controls. |
 | Change versions or switch themes | Use the header controls or choose a source file in the library |
 | Show the preview | Play or F |
 | Keep presenting across song, version and theme changes | Lock while live. Unlock to restore automatic pauses. |
@@ -27,7 +28,7 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 
 The selected transition applies to slide changes, Play from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes pauses the output until you press F. With **Lock** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While locked, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 
-Paper is the default. Paper and Ink use the original Inter layout. Advent fits lyrics between the star and the hills. Contrast keeps the centered white-on-black layout. Use the arrows to move through parts of a split slide. Check small-text and omitted-media warnings before presenting. Imported graphics, videos and builds are not reproduced. Font availability affects layout. The Advent theme uses Georgia with Times New Roman, DejaVu Serif and Rune's default face as fallbacks.
+Paper and Ink use Inter. Advent and Contrast use Source Serif 4. All four themes support [responsive lyrics](../READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
 
 ## Drive Rune without opening windows
 
@@ -48,3 +49,12 @@ $app rehearse audit > ../dist/audit.jsonl
 Rehearsal sends keys to a separate Rune runtime. Each output line records the preview and audience state. Use single characters, `type=...`, `next`, `prev`, `up`, `down`, `enter`, `esc`, `backspace`, `pgup`, `pgdn`, `click=<element key>` or `inspect`. Use the separate audience snapshot command to check the projected view. The `finish` action steps through all remaining visible slides. The `audit` action measures every slide in the library, including hidden ones. It flags body sizes below 40 pixels at 1600 × 900 and reports omitted media. Review the flagged slides visually. The measurements do not assess contrast or reading distance.
 
 Rune also supports [timed input scripts](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/crates/rune/README.md#headless-input-scripts) via `--script`. Inspect the tree for button keys. Presenter screenshots and trees can contain private notes.
+
+Use the `readability` scene to inspect the settings panel. Set `MISA_READABILITY` to a preset name or a JSON profile such as `{"preferred":2,"max":3,"size":135,"minimum":110}`. Font sizes are tenths of a percent of slide height. Rehearsal starts with Projector unless overridden. It does not change saved preferences.
+
+```sh
+target/debug/misa rehearse inspect f 'readability=Small TV' f next prev b
+target/release/misa rehearse certify > ../dist/measurements.jsonl
+```
+
+Use [the certification command](../READABILITY.md) from the project root to build the release executable and generate a grouped report. The original `audit` action still reports the minimum text size and total line count across all parts for each logical slide.

@@ -69,11 +69,34 @@ Use `hidden: true` to skip a step in normal playback. Use a cue such as `<!-- sl
 
 Media paths still point into the original archive identified by the [import catalog](library/catalog.json). Retain original decks for these assets. The [import guide](IMPORT.md) describes transition options, limitations and provenance.
 
+## Choose a layout
+
+Rune treats ordinary song lyrics as responsive. Other slides keep their previous layout rules unless you specify a mode. Set `defaults.layout` in the header or use a slide cue to override it.
+
+| Layout | Use |
+| --- | --- |
+| `responsive` | Allow page turns inside a single text box. Separate sung phrases with newlines. Leave a blank line between stanzas. Misa may wrap a phrase and prefers page turns between phrases. |
+| `keep-together` | Keep the entire slide on screen. Misa can shrink text and warns when a limit cannot be met. Multiple boxes and media already stay together. |
+| `fixed` | Keep authored sizes, positions and line breaks. Only the finished canvas scales to the screen. |
+
+For example, place two independent text boxes on a fixed slide.
+
+```markdown
+<!-- slide {"layout":"fixed","placements":[{"x":100,"y":180,"size":88},{"x":100,"y":520,"size":56}]} -->
+Parish assembly
+<!-- box -->
+Please gather in the hall.
+```
+
+Coordinates start at the top left of a 1600 × 900 canvas. Each placement gives the left edge, top and type size in whole canvas units. Supply one per box, in order, or omit the list to stack 72-unit text from the top margin. An explicit heading and footer use their own positions. Check for overlaps and clipping. The theme still supplies the background and colors. Original PowerPoint artwork and animations are outside this format.
+
+The three-dash separator always requires a page turn. A named section starts a new slide. Neither can be removed by increasing the line limit. See [the review workflow](READABILITY.md) before approving changes to a song.
+
 ## Apply a theme and fit the screen
 
 The viewer applies the selected theme across the library. The compiler retains an optional `theme` suggestion for other clients. The current viewer uses the toolbar selection. The [example CSS](themes/classic.css) targets a sized `.screen` containing a `.slide` with optional `.heading`, `.section` and one `.box` per text box. Set the box text with its lines joined by newlines.
 
-Authored breaks are mandatory. After fonts load, measure each visible slide in the selected theme and viewport. [The pagination helper](tools/paginate.mjs) takes one compiled slide and a synchronous `fits(candidate)` function supplied by the player. It keeps a fitting slide together. For overflow it prefers a stanza break, then a line break. It preserves the logical slide number across parts. If a line cannot fit, or a complex layout would need splitting, it returns `needsReview` so the presenter can adjust the layout before projection. It never rewrites the source. The current viewer advances manually. If a future player supports automatic advance, apply it only after the final part.
+The current presenter uses the [Rune layout engine](native/src/layout.rs). The legacy React and portable viewers use their own theme measurements. They honor fixed and keep-together cues but do not have Rune’s readability presets. [The pagination helper](tools/paginate.mjs) takes one compiled slide and a synchronous `fits(candidate)` function supplied by the player. It keeps a fitting slide together. For overflow it prefers a stanza break, then a line break. It preserves the logical slide number across parts. If a line cannot fit, or a complex layout would need splitting, it returns `needsReview` so the presenter can adjust the layout before projection. It never rewrites the source. The current viewer advances manually. If a future player supports automatic advance, apply it only after the final part.
 
 ## Search and rebuild
 

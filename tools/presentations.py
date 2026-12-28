@@ -70,6 +70,8 @@ def page(lines, defaults):
         raise ValueError("Reserved slide field")
     if not isinstance(attrs.get("hidden", False), bool):
         raise ValueError("hidden must be true or false")
+    if attrs.get("layout", "responsive") not in ("responsive", "keep-together", "fixed"):
+        raise ValueError("layout must be responsive, keep-together or fixed")
     boxes = [[]]
     for line in trim(lines):
         if line == BOX:
@@ -85,6 +87,16 @@ def page(lines, defaults):
         boxes = []
     if any(not b for b in boxes):
         raise ValueError("Empty text box")
+    if "placements" in attrs:
+        positions = attrs["placements"]
+        if (attrs.get("layout") != "fixed" or not isinstance(positions, list)
+                or len(positions) != len(boxes)):
+            raise ValueError("Fixed slides need one placement per text box when using placements")
+        for pos in positions:
+            if (not isinstance(pos, dict) or set(pos) != {"x", "y", "size"}
+                    or any(type(n) is not int for n in pos.values())
+                    or not (0 <= pos["x"] < 1600 and 0 <= pos["y"] < 900 and 1 <= pos["size"] <= 900)):
+                raise ValueError("Use integer x, y and size values on the 1600 × 900 canvas")
     return {**attrs, "boxes": boxes}
 
 

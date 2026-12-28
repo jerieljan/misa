@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 fn describe(s: &State, f: Frame) -> Value {
     let deck = &s.decks[f.deck];
     let p = &deck.pages[f.page];
-    json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"theme":f.theme.id(),"part":f.part+1})
+    json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"theme":f.theme.id(),"profile":f.profile,"part":f.part+1})
 }
 
 pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
@@ -18,15 +18,28 @@ pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
         },
     );
     let mut commands = commands.peekable();
-    if !commands.peek().is_some_and(|command| command == "audit") {
+    if !commands
+        .peek()
+        .is_some_and(|command| command == "audit" || command == "certify")
+    {
         rt.frame(0.);
     }
     while let Some(command) = commands.next() {
         match command.as_str() {
+            "certify" => {
+                certify(&rt.state);
+                continue;
+            }
+            _ if command.starts_with("readability=") => {
+                rt.state
+                    .readability(super::Profile::parse(&command[12..]).expect("Invalid profile"));
+                rt.frame(1. / 60.);
+            }
             "audit" => {
                 for deck in &rt.state.decks {
                     for p in &deck.pages {
-                        let (size, lines) = view::fit(p, rt.state.selected.theme);
+                        let (size, lines) =
+                            view::fit(p, rt.state.selected.theme, rt.state.selected.profile);
                         println!(
                             "{}",
                             json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"media":p.media,"lines":lines,"bodyPx":size,"small":size<40.})
@@ -83,4 +96,75 @@ fn report(s: &State, command: &str) {
         "{}",
         json!({"action":command,"preview":describe(s,s.selected),"audience":s.live.map(|f|describe(s,f)),"following":s.playback != super::Playback::Preview,"locked":s.playback == super::Playback::Locked,"search":s.search,"matches":s.search.as_ref().map(|_|s.results.len())})
     );
+}
+
+// Emit one record per logical song slide and configuration, including hidden
+// slides. The report builder groups failures without treating a pass as approval.
+fn certify(s: &State) {
+    use super::{
+        Profile, Theme,
+        layout::{Mode, pages},
+        projection,
+    };
+    for deck in s.decks.iter().filter(|d| d.kind == "song") {
+        for p in &deck.pages {
+            for (preset, profile) in Profile::PRESETS {
+                for theme in Theme::ALL {
+                    let parts = pages(p, theme, profile);
+                    let mut issues = std::collections::BTreeSet::new();
+                    let mut rendered = vec![];
+                    let mut metrics = vec![];
+                    if p.media {
+                        issues.insert("Original media omitted");
+                    }
+                    if parts.len() > 1
+                        && (p.boxes.len() > 1 || p.mode == Mode::Together || p.mode == Mode::Fixed)
+                    {
+                        issues.insert("Composition separated");
+                    }
+                    for (index, part) in parts.iter().enumerate() {
+                        if let Some(message) = part.warning(p, profile) {
+                            issues.insert(message);
+                        }
+                        let lines = part.body_lines().collect::<Vec<_>>();
+                        if lines.is_empty() && !p.body.is_empty() {
+                            issues.insert("Empty page");
+                        }
+                        rendered.extend(lines.iter().flat_map(|l| l.value.split_whitespace()));
+                        let encoded = projection::encode(deck, p, theme, s.transition, index, part);
+                        let wire = encoded.to_string();
+                        if wire.len() > 256000
+                            || !projection::decode(serde_json::from_str(&wire).unwrap())
+                                .is_some_and(|(remote, t)| {
+                                    let replay = pages(&remote.pages[0], t, Profile::DEFAULT);
+                                    t == theme
+                                        && replay.len() == 1
+                                        && json!(replay[0]) == encoded["projection"]
+                                })
+                        {
+                            issues.insert("Audience page differs");
+                        }
+                        metrics.push(json!({"px":part.size,"lines":lines.len(),
+                            "words":lines.iter().map(|l|l.value.split_whitespace().count()).collect::<Vec<_>>()}));
+                    }
+                    if !p.body.is_empty() && !p.body.split_whitespace().eq(rendered) {
+                        issues.insert("Words changed or split");
+                    }
+                    if p.mode == Mode::Responsive
+                        && !p.body.is_empty()
+                        && parts
+                            .iter()
+                            .any(|part| part.size < profile.size as f32 * 0.9 * 0.85)
+                    {
+                        issues.insert("Text size drops over 15%");
+                    }
+                    println!(
+                        "{}",
+                        json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"theme":theme.id(),
+                        "preset":preset,"fixed":p.mode==Mode::Fixed,"parts":metrics,"issues":issues})
+                    );
+                }
+            }
+        }
+    }
 }

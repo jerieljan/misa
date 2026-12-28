@@ -1,5 +1,5 @@
 use super::{
-    Frame, Playback, State, Transition,
+    Frame, Playback, Profile, State, Transition,
     layout::{Theme, pages},
 };
 use rune::{
@@ -50,8 +50,8 @@ fn space() -> El {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn fit(p: &super::library::Page, t: Theme) -> (f32, usize) {
-    let layouts = pages(p, t);
+pub fn fit(p: &super::library::Page, t: Theme, profile: Profile) -> (f32, usize) {
+    let layouts = pages(p, t, profile);
     (
         layouts.iter().map(|l| l.size).fold(f32::MAX, f32::min),
         layouts.iter().map(|l| l.lines.len()).sum(),
@@ -118,7 +118,7 @@ fn transition_picker(current: Transition, compact: bool) -> El {
 
 fn position(f: Frame, d: &super::Deck) -> String {
     let p = &d.pages[f.page];
-    let count = pages(p, f.theme).len();
+    let count = pages(p, f.theme, f.profile).len();
     if count > 1 {
         format!("{} · Part {} / {}", p.number, f.part + 1, count)
     } else {
@@ -176,7 +176,8 @@ fn draw_slide(
         ),
         Theme::Contrast => root.fill(Color::BLACK),
     };
-    let lines = &pages(p, t)[f.part].lines;
+    let layouts = pages(p, t, f.profile);
+    let lines = &layouts[f.part].lines;
     let align = alignment(p, t);
     for (i, line) in lines.iter().enumerate() {
         let mut y = line.y;
@@ -193,7 +194,9 @@ fn draw_slide(
             if let Some(target) = matched {
                 y += (target.y - y) * motion.amount;
                 size += (target.size - size) * motion.amount;
-                if align != motion.other_alignment {
+                if let (Some(x), Some(to)) = (line.x, target.x) {
+                    offset = (to - x) * motion.amount;
+                } else if align != motion.other_alignment {
                     let style = line.style(t, size / line.size);
                     let space = 1424. - rune_text::advance(&line.value, style);
                     offset = (motion.other_alignment - align) * motion.amount * space;
@@ -209,11 +212,16 @@ fn draw_slide(
         };
         let mut band = row()
             .key(format!("{slot}-line-{i}"))
-            .absolute((88. + offset) * scale, y * scale)
-            .w(1424. * scale);
-        if align == 0.5 {
+            .absolute((line.x.unwrap_or(88.) + offset) * scale, y * scale)
+            .w(if line.x.is_some() {
+                // Preserve authored lines even when the fixed canvas clips an overflow.
+                rune_text::advance(&line.value, line.style(t, scale * size / line.size)) + 2.
+            } else {
+                1424. * scale
+            });
+        if line.x.is_none() && align == 0.5 {
             band = band.justify_center()
-        } else if align == 1. {
+        } else if line.x.is_none() && align == 1. {
             band = band.justify_end()
         }
         screen = screen.child(
@@ -289,8 +297,11 @@ fn projection(
         let Some((frame, page)) = current else {
             return el().size(width, width * 9. / 16.).fill(Color::BLACK);
         };
+        let other_layouts = other.map(|(f, p)| pages(p, f.theme, f.profile));
         let movement = (old.effect == Transition::MagicMove).then(|| Move {
-            other: other.map_or(&[][..], |(f, p)| &pages(p, f.theme)[f.part].lines),
+            other: other.map_or(&[][..], |(f, _)| {
+                &other_layouts.as_ref().unwrap()[f.part].lines
+            }),
             other_alignment: other.map_or(0., |(f, p)| alignment(p, f.theme)),
             amount,
             drift,
@@ -863,11 +874,195 @@ fn playback_controls(s: &State) -> El {
         .child(stop)
 }
 
+fn readability_button(s: &State, compact: bool) -> El {
+    let description = format!("Readability · {}", s.selected.profile.name());
+    control_frame("readability", &description)
+        .help(description)
+        .press_on_return()
+        .px(9.)
+        .gap(6.)
+        .child(label("Aa", 16., if s.settings_open { GOLD } else { WHITE }))
+        .child(if compact {
+            el()
+        } else {
+            label(s.selected.profile.name(), 14., WHITE)
+        })
+        .on_press(|s: &mut State, _: &mut Tx| s.settings_open = !s.settings_open)
+}
+
+fn setting(
+    id: &'static str,
+    title: &str,
+    value: String,
+    choices: Vec<(String, Profile)>,
+    current: Profile,
+) -> El {
+    let name = format!("{title} {value}");
+    control_frame(id, &name)
+        .has_popup(HasPopup::Menu)
+        .press_on_return()
+        .px(8.)
+        .gap(6.)
+        .child(label(title, 13., MUTED))
+        .child(label(value, 14., WHITE))
+        .child(icon(&CHEVRON_DOWN, 12.).color(c(MUTED)))
+        .on_press(move |_: &mut State, tx: &mut Tx| {
+            let menu = PopupMenu::new()
+                .items(
+                    choices
+                        .iter()
+                        .map(|(label, p)| {
+                            PopupItem::new(serde_json::to_string(p).unwrap(), label.clone())
+                                .checked(*p == current)
+                        })
+                        .collect::<Vec<_>>(),
+                )
+                .style(menu_style());
+            tx.popup_menu(menu, id, |s: &mut State, picked, tx| {
+                if let Some(profile) = picked.and_then(Profile::parse) {
+                    s.readability(profile);
+                    super::reveal(s, tx);
+                }
+            });
+        })
+}
+
+fn settings_height(s: &State, w: f32) -> f32 {
+    if !s.settings_open || s.search.is_some() {
+        0.
+    } else if w < 570. {
+        142.
+    } else if w < 940. {
+        98.
+    } else {
+        54.
+    }
+}
+fn settings(s: &State, w: f32) -> El {
+    let p = s.selected.profile;
+    let preset = setting(
+        "profile",
+        "Preset",
+        p.name().into(),
+        Profile::PRESETS
+            .iter()
+            .map(|(name, pr)| {
+                (
+                    format!("{name} · {} lines, up to {}", pr.preferred, pr.max),
+                    *pr,
+                )
+            })
+            .collect(),
+        p,
+    );
+    let preferred = setting(
+        "preferred",
+        "Aim for",
+        p.preferred.to_string(),
+        (1..=8)
+            .map(|n| {
+                (
+                    format!("{n} lines"),
+                    Profile {
+                        preferred: n,
+                        max: p.max.max(n),
+                        ..p
+                    },
+                )
+            })
+            .collect(),
+        p,
+    );
+    let maximum = setting(
+        "maximum",
+        "Line limit",
+        p.max.to_string(),
+        (1..=8)
+            .map(|n| {
+                (
+                    format!("{n} lines"),
+                    Profile {
+                        max: n,
+                        preferred: p.preferred.min(n),
+                        ..p
+                    },
+                )
+            })
+            .collect(),
+        p,
+    );
+    let percent = |n: usize| format!("{}%", n as f32 / 10.);
+    let size = setting(
+        "size",
+        "Text",
+        percent(p.size),
+        (50..=180)
+            .step_by(5)
+            .map(|n| {
+                (
+                    percent(n),
+                    Profile {
+                        size: n,
+                        minimum: p.minimum.min(n),
+                        ..p
+                    },
+                )
+            })
+            .collect(),
+        p,
+    );
+    let minimum = setting(
+        "minimum",
+        "Min",
+        percent(p.minimum),
+        (50..=p.size)
+            .step_by(5)
+            .map(|n| (percent(n), Profile { minimum: n, ..p }))
+            .collect(),
+        p,
+    );
+    let done = button("close-settings", "Done", |s| s.settings_open = false);
+    let group = || row().gap(6.).items_center();
+    let mut panel = col()
+        .h(settings_height(s, w))
+        .gap(8.)
+        .center()
+        .fill(c(PANEL));
+    let status = if s.save_failed {
+        label("Unsaved", 13., GOLD)
+    } else {
+        el()
+    };
+    if w < 570. {
+        panel = panel
+            .child(group().child(preset).child(status).child(done))
+            .child(group().child(preferred).child(maximum))
+            .child(group().child(size).child(minimum));
+    } else if w < 940. {
+        panel = panel
+            .child(group().child(preset).child(preferred).child(maximum))
+            .child(group().child(size).child(minimum).child(status).child(done));
+    } else {
+        panel = panel.child(
+            group()
+                .child(preset)
+                .child(preferred)
+                .child(maximum)
+                .child(size)
+                .child(minimum)
+                .child(status)
+                .child(done),
+        );
+    }
+    panel
+}
+
 fn pickers(s: &State, compact: bool) -> El {
     row()
         .items_center()
         .gap(if compact { 6. } else { 10. })
         .child(theme_picker(s.selected.theme))
+        .child(readability_button(s, compact))
         .child(transition_picker(s.transition, compact))
 }
 
@@ -930,7 +1125,9 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     let left = (w * 0.18).clamp(182., 310.);
     let right = (w * 0.23).clamp(226., 430.);
     let mid = (w - left - right - 64.).max(1.);
-    let sw = mid.min((h - 336.) * 16. / 9.).max(1.);
+    let sw = mid
+        .min((h - settings_height(s, w) - 336.) * 16. / 9.)
+        .max(1.);
     let mut bar = row().h(66.).px(20.).items_center().gap(12.).fill(c(PANEL));
     if browsing {
         bar = bar
@@ -951,10 +1148,15 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
         .w_full()
         .h_full()
         .fill(c(INK))
-        .child(bar.child(presentation_controls(s, false, false)));
+        .child(bar.child(presentation_controls(s, w < 1170., false)));
     if browsing {
         return root.child(library(s, cx, w, h - 66.));
     }
+    let root = if s.settings_open {
+        root.child(settings(s, w))
+    } else {
+        root
+    };
     let mut timeline = col()
         .key("timeline")
         .w(left)
@@ -1120,8 +1322,8 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     if p.media {
         rail = rail.child(label("Original media omitted", 14., GOLD).key("media"))
     }
-    if pages(p, f.theme)[f.part].size < 40. {
-        rail = rail.child(label("Small text · review fit", 14., GOLD).key("fit"))
+    if let Some(warning) = pages(p, f.theme, f.profile)[f.part].warning(p, f.profile) {
+        rail = rail.child(label(warning, 14., GOLD).key("fit").wrap())
     }
     if !p.notes.is_empty() {
         rail = rail
@@ -1131,7 +1333,8 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     let mut next = col().gap(7.).child(label("Up next", 16., GOLD));
     if let Some((i, part)) = s.adjacent(1) {
         let page = &deck.pages[i];
-        let excerpt = pages(page, f.theme)[part]
+        let layouts = pages(page, f.theme, f.profile);
+        let excerpt = layouts[part]
             .body
             .as_deref()
             .and_then(|body| body.lines().next())
@@ -1188,14 +1391,14 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             .child(label("✦ Misa", 17., GOLD))
             .child(presentation_title(s, 16.))
     };
-    let separate_pickers = w < 480.;
+    let separate_pickers = w < 530.;
     let header = if separate_pickers && !browsing {
         header.child(pickers(s, true))
     } else {
         header
     };
     let actions = presentation_controls(s, true, separate_pickers);
-    let single_row = w >= 690.;
+    let single_row = w >= 760.;
     let header = if single_row {
         col().child(header.child(actions))
     } else {
@@ -1215,7 +1418,14 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         let header_height = if single_row { 66. } else { 110. };
         return root.child(library(s, cx, w - 20., (h - header_height).max(0.)));
     }
-    let reserved = if single_row { 252. } else { 296. };
+    let root = if s.settings_open {
+        root.child(settings(s, w))
+    } else {
+        root
+    };
+    let reserved = if single_row { 252. } else { 296. }
+        + settings_height(s, w)
+        + if s.settings_open { 10. } else { 0. };
     let width = (w - 20.).min((h - reserved).max(64.) * 16. / 9.).max(1.);
     let mut cues = col()
         .min_h(0.)
@@ -1223,24 +1433,11 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         .gap(6.)
         .scroll(ScrollSpec::default());
 
-    if p.media || pages(p, f.theme)[f.part].size < 40. {
-        cues = cues.child(label(
-            format!(
-                "{} {}",
-                if p.media {
-                    "Original media omitted"
-                } else {
-                    ""
-                },
-                if pages(p, f.theme)[f.part].size < 40. {
-                    "Small text"
-                } else {
-                    ""
-                }
-            ),
-            13.,
-            GOLD,
-        ))
+    if p.media {
+        cues = cues.child(label("Original media omitted", 13., GOLD));
+    }
+    if let Some(warning) = pages(p, f.theme, f.profile)[f.part].warning(p, f.profile) {
+        cues = cues.child(label(warning, 13., GOLD).wrap());
     }
     if !p.notes.is_empty() {
         cues = cues.child(label(&p.notes, 14., MUTED).wrap())

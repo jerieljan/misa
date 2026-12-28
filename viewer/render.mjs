@@ -32,6 +32,27 @@ const emblem='<svg class="emblem" aria-hidden="true" viewBox="0 0 120 120" strok
 export function renderer(deck,theme,measure){
   function paint(screen,s){
     const slide=el('div',null,'slide')
+    if(s.layout==='fixed'){
+      // Match the author's reference coordinates without invoking browser pagination.
+      slide.style.cssText='position:relative;display:block;padding:0;text-align:left'
+      const place=(text,x,y,size,heading=false)=>{
+        if(!text)return y
+        const block=el('div',text)
+        block.style.cssText='position:absolute;white-space:pre;font-family:Inter,sans-serif;line-height:1.2;'+
+          'left:'+x/16+'%;top:'+y/9+'%;font-size:'+size/9+'cqh;font-weight:'+(heading?700:400)
+        slide.append(block)
+        return y+text.split('\n').length*size*1.2
+      }
+      let top=place(s.heading,88,54,48,true)
+      s.boxes.forEach((box,i)=>{
+        const {x,y,size}=s.placements?.[i]??{x:88,y:top,size:72}
+        top=place(box.join('\n'),x,y,size)+18
+      })
+      const footer=[s.section,s.use,s.credit,...s.caption||[],...s.footer||[]].filter(Boolean).join('\n')
+      place(footer,88,846-footer.split('\n').length*36,30)
+      screen.replaceChildren(slide)
+      return slide
+    }
     if(s.lyricSize)slide.style.setProperty("--lyric-size",s.lyricSize+"cqh")
     if(s.chorus)slide.classList.add('chorus')
     if(s.boxes.length>10)slide.classList.add('dense')
@@ -78,6 +99,7 @@ export function renderer(deck,theme,measure){
     return {...s,lyricSize:low/10}
   }
   function pagesForSlide(s){
+    if(s.layout==='fixed')return [{...s,needsReview:!fits(s)}]
     if(!['paper','ink'].includes(theme) || deck.kind!=='song' ||
       !s.boxes.length || s.boxes.length>10 || s.type==='card' || s.media?.length){
       return paginate(s,fits)
@@ -89,7 +111,7 @@ export function renderer(deck,theme,measure){
   function pages(){
     measure.parentElement.dataset.theme=theme
     return deck.slides.flatMap(pagesForSlide).map(page=>{
-      if(!page.needsReview)return page
+      if(!page.needsReview||page.layout==='fixed')return page
       const s={...page,scale:1}
       while(s.scale>.3&&!fits(s))s.scale-=.05
       return s

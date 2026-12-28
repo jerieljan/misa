@@ -89,6 +89,14 @@ async function start() {
   }
   window.misa = {
     display: () => display,
+    readability: () => {
+      try { return display ? '' : localStorage.getItem('misa.readability') || '' }
+      catch { return '' }
+    },
+    saveReadability: value => {
+      try { localStorage.setItem('misa.readability', value); return true }
+      catch { return false }
+    },
     catalog: () => { const data = catalog; catalog = undefined; return data },
     send,
     openDisplay: () => window.open('/display', 'misa-display'),

@@ -1,0 +1,52 @@
+# Readability in Misa
+
+## Before Mass
+
+Open a familiar song, select **Aa** beside the theme, and choose a preset. Start with the smallest or most distant screen the congregation needs to read. Check the preview, step through a verse and a refrain, and look at the result from the back pew. If the words look small, raise **Text**. If a page feels crowded, lower **Line limit**. Use **Done** or Escape to close the controls.
+
+| Preset | Aim for | Line limit | Text | Minimum |
+| --- | ---: | ---: | ---: | ---: |
+| Small TV | 3 | 4 | 13.5% | 11% |
+| Large TV | 4 | 5 | 12.5% | 10% |
+| Projector (default) | 4 | 6 | 11.5% | 9% |
+| Large venue | 6 | 8 | 9% | 7% |
+
+The percentages refer to slide height. A short line stays at the preferred size. Misa counts visible lyric lines after wrapping. Blank lines, titles and credits use space but do not count toward the limit. Advent has less room for text than Paper. A six-line stanza can become two three-line pages with a four-line limit.
+
+**Aim for** guides page balance. **Line limit** sets the maximum for responsive pages. Both accept 1 to 8 lines. **Text** and **Min** accept 5% to 18% in half-point steps. The controls keep the target and limit in order. Adjust any value to customize the profile. The browser saves it for the current site. Desktop saves it in the user's Misa configuration directory. Rehearsal leaves these preferences alone.
+
+Changing readability returns to the first part of the selected slide. Misa holds the audience page until **Play**, except when **Lock** is active. In that case changes go live immediately. All connected displays receive the same part and measured lines. An audience computer cannot independently advance or reflow it.
+
+If Misa cannot meet both limits while keeping a composition intact, it warns the presenter. As a last resort it reduces text below the minimum to avoid losing words. Inspect the original and consider editing the arrangement before using it. Fixed slides retain their authored coordinates even when text exceeds the canvas.
+
+## Check the library
+
+From the project root, run the following after changing content, fonts, themes or layout rules. The first run builds the native release executable.
+
+```sh
+bun run certify
+```
+
+This rebuilds the Markdown library, measures every song version including hidden slides, and writes a [review queue](dist/READABILITY.md) and [per-page measurements](dist/readability.json). These local files describe the last run. Rebuild them before relying on a status. Use `bun run certify --check` to return a failing exit code for automated problems or expired reviews. Unreviewed versions that pass automation do not fail this command.
+
+The audit covers the four presets with Paper, Ink, Advent and Contrast in Rune. It checks the measured bounds, visible line count, minimum size, empty pages, word order and completeness, inseparable boxes and omitted media. It flags responsive text more than 15% below target for consistency review. It sends each projected part through the same serialization and decoding code used by the browser and compares the resulting lines. It cannot measure viewing distance, room lighting, contrast on a particular panel or the musical timing of a turn. Custom profiles and the legacy React and portable viewers are outside this certification.
+
+| Status | Meaning |
+| --- | --- |
+| Needs review | At least one automated check failed. The queue identifies the affected logical slides. |
+| Passes automated checks | All measured configurations pass. Editorial approval is pending or expired. |
+| Certified | The current version passes and has a recorded editorial review. |
+| Fixed layout | Every slide is fixed. Bounds still matter, and responsive certification does not apply. |
+
+## Review one version
+
+1. Select an ID from the queue. Compare the source with the intended arrangement. Check repeats, section order, translations, hidden cues and notes. Keep each variant independent.
+2. Run `bun run certify --inspect all-my-days-pptx-25bfef66`, substituting the selected ID. The output groups identical text layouts. A slash marks a line break and a double bar marks a page turn. The number in parentheses counts configurations with that arrangement. Check each distinct turn against the sung phrases. Inspect cards, visual layouts and flagged pages in Misa.
+3. Edit only the affected source. Preserve words, punctuation and mandatory slide breaks. Refer uncertain translations or timing to someone familiar with the arrangement. See the [single-pass review record](library/READABILITY-REVIEW.md).
+4. When the review is complete, record who approved it. Replace both placeholders in the command below. Repeat `--approve` for multiple reviewed versions.
+
+```sh
+bun run certify --approve SONG-ID --reviewer "Reviewer name"
+```
+
+The command refuses failed versions and wholly fixed decks. Commit [the approval record](library/readability-approvals.json) with the reviewed changes. The record identifies the reviewer and the exact compiled version, rendering inputs and measured results. A change to those inputs expires approval on the next run. No automatic build grants approval. For a mixed deck, the report lists fixed slides separately. Review these visually, since the responsive line limit does not apply to them.

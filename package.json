@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "certify": "node tools/certify.mjs",
     "dev": "bun run build && bun run start",
     "dev:react": "node server.ts --dev",
     "build": "tsc && node tools/build-web.mjs",

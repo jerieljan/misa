@@ -54,13 +54,15 @@ Three numbers can describe different things during migration.
 
 - **Original slide** identifies a position in the imported snapshot. Use this when comparing with PowerPoint or Keynote.
 - **Logical slide** identifies a position after the compiler expands the authored order. Editing or rearranging sections can change this number.
-- **Displayed page** identifies the portion that fits on screen. For example, 7.1 and 7.2 both belong to logical slide 7. These parts depend on the selected theme.
+- **Displayed page** identifies the portion that fits on screen. For example, 7.1 and 7.2 both belong to logical slide 7. These parts depend on the theme and readability settings.
 
-The viewer measures a 16∶9 layout. [Pagination](tools/paginate.mjs) keeps a fitting slide intact and prefers stanza boundaries before individual lines. When splitting could separate parallel boxes or disrupt a visual layout, the viewer tries smaller text and displays a fit warning. Review these slides on the intended display. A fit check cannot establish that text is readable from the back of a church.
+The [Rune layout engine](native/src/layout.rs) measures a 1600 × 900 canvas. A theme supplies typography, colors and usable space. A [readability profile](READABILITY.md) supplies the preferred and maximum number of lyric lines and the preferred and minimum text sizes. The author supplies phrase, stanza and mandatory slide breaks. Misa measures the wrapped lines and chooses page turns across the whole logical slide. It keeps translations together and warns when the composition cannot meet a limit.
 
-Both viewers advance manually and skip hidden slides during normal navigation. Paper (black on white) and Ink (white on black) use embedded Inter. Dawn, Classic and Contrast remain available. The compiler preserves some transition and custom show data for future use. Neither viewer reproduces original animations, embedded media, automatic timing or alternate show playback. A playlist linking decks remains an open design question.
+The presenter and audience share a page sequence. The browser presenter sends the selected part with its measured lines and positions through the [server](server.ts). Audience clients receive only public slide data. A preview change can leave a different profile live on screen. Desktop uses the same layout engine with a separate local session. Both skip hidden slides during normal navigation.
 
-The [server](server.ts) serves a React presenter and a read-only audience view. Both viewers share [page layout and rendering](viewer/render.mjs). The presenter measures each slide once per deck and theme, then sends the selected page with its fitted text size to the server. The audience subscribes to the current page through server-sent events. Searching, editing Markdown and previewing a different arrangement cannot replace that page. The server keeps no playback history on disk.
+The original React presenter and portable viewer share [browser layout code](viewer/render.mjs). Their theme choices and pagination can differ. The compiler preserves some transition and custom show data. Original builds, embedded media, automatic timing and alternate show playback remain outside the current players.
+
+Run `bun run certify` after changing the library or rendering rules. The report distinguishes automated fit from recorded editorial approval. See the [review guide](READABILITY.md). Check the actual venue separately.
 
 ## Retiring the original decks
 
