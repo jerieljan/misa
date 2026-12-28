@@ -9,7 +9,9 @@ mod view;
 #[cfg(target_arch = "wasm32")]
 mod web;
 use library::Deck;
-use rune::{App, AppSpec, Key, KeyEvent, Pixels, SharedWindowSpec, Tx};
+#[cfg(not(target_arch = "wasm32"))]
+use rune::SharedWindowSpec;
+use rune::{App, AppSpec, Key, KeyEvent, Pixels, Tx};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{env, path::Path};
 
@@ -80,6 +82,8 @@ struct State {
     input: rune::TextEdit,
     kind: &'static str,
     audience_open: bool,
+    #[cfg(target_arch = "wasm32")]
+    displays: usize,
     strip_offset: isize,
     results: Vec<(usize, usize)>,
     cursor: usize,
@@ -149,6 +153,8 @@ impl State {
             input: rune::TextEdit::new(""),
             kind: "",
             audience_open: !cfg!(target_arch = "wasm32"),
+            #[cfg(target_arch = "wasm32")]
+            displays: 0,
             strip_offset: 0,
             results: vec![],
             cursor: 0,
@@ -206,14 +212,27 @@ impl State {
         self.remote = remote;
         self.live = frame;
     }
+    fn open_display(&mut self, tx: &mut Tx) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = tx;
+            web::open_display();
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.audience_open {
+            tx.focus_window("audience");
+        } else {
+            tx.open_shared_window(audience_window());
+            self.audience_open = true;
+        }
+    }
     fn play(&mut self, tx: &mut Tx) {
         if self.deck().pages[self.selected.page].hidden {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
         if !self.audience_open {
-            tx.open_shared_window(audience_window());
-            self.audience_open = true;
+            self.open_display(tx);
         }
         #[cfg(target_arch = "wasm32")]
         let _ = tx;
@@ -407,7 +426,7 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                 "h" => s.pause(),
                 " " if matches!(
                     tx.focused(),
-                    Some("find" | "theme" | "transition" | "version" | "resume")
+                    Some("find" | "theme" | "transition" | "version" | "resume" | "open-display")
                 ) =>
                 {
                     return false;
@@ -442,6 +461,7 @@ fn reveal(s: &State, tx: &mut Tx) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn audience_window() -> SharedWindowSpec<State> {
     SharedWindowSpec::new("audience", "Misa · Audience", (1280., 720.), view::audience)
         .on_close_request(|s: &mut State, _| {

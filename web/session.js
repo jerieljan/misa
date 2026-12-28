@@ -63,8 +63,8 @@ function connect() {
   let refresh = 0
   events.addEventListener('status', async event => {
     const state = JSON.parse(event.data)
-    status.textContent = state.failed ? 'Library build failed. Using the previous library.' :
-      state.displays === 1 ? '1 display connected' : state.displays + ' displays connected'
+    receive('displays', String(state.displays))
+    status.textContent = state.failed ? 'Library build failed. Using the previous library.' : ''
     if (state.revision !== revision) {
       const request = ++refresh
       try {

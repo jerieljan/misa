@@ -28,7 +28,7 @@ bun run lan
 ```
 
 1. Open [the presenter](http://127.0.0.1:5173/) on that computer. Leave the terminal running.
-2. On the projector computer, open the **Display** address printed in the terminal for your shared network. Double-click the display to toggle full screen. On a single computer, use **Open display** and move that window to the projector.
+2. On the projector computer, open the **Display** address printed in the terminal for your shared network. Double-click the display to toggle full screen. On a single computer, click the **Audience** preview to open the display and move that window to the projector. On compact screens, tap the **Audience** row. The count below **Audience** shows how many displays are connected.
 3. Press **/** and type a title or a few words. Use ↑ and ↓ to choose a result and Enter to open it. Choose a source file in the library for songs with multiple versions. Click a thumbnail or section to jump to it.
 4. Choose **Play** (**F**) to go live. Arrow keys and Space change the projected slide. **Pause** (**H**) keeps the current slide on screen while you browse. **Stop** (**B**) returns to black and clears the lock.
 5. By default, opening another presentation, switching versions, changing themes or returning to a service pauses the output. Choose **Play** when ready. Open a service before a song to save your place.

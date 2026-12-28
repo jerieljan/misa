@@ -727,17 +727,72 @@ fn library_preview(s: &State, cx: &Cx<State>, deck: usize, page: usize, width: f
             ));
         }
     }
-    if let Some(output) = projection(
-        s,
-        cx,
-        s.live,
-        width * 0.52,
-        "library-monitor",
-        s.live_outgoing.as_ref(),
-    ) {
-        detail = detail.child(label("●  Audience", 16., LIVE)).child(output);
-    }
     detail
+        .child(audience_heading(s))
+        .child(audience_preview(s, cx, width * 0.52))
+}
+
+fn audience_heading(s: &State) -> El {
+    #[cfg(target_arch = "wasm32")]
+    let count = s.displays;
+    #[cfg(not(target_arch = "wasm32"))]
+    let count = usize::from(s.audience_open);
+    let status = if cfg!(target_arch = "wasm32") && !s.audience_open {
+        "Disconnected".into()
+    } else if count == 1 {
+        "1 display connected".into()
+    } else {
+        format!("{count} displays connected")
+    };
+    let title = if s.live.is_some() {
+        label("●  Audience", 17., LIVE)
+    } else {
+        label("Audience", 17., WHITE)
+    };
+    col().gap(4.).child(title).child(label(status, 13., MUTED))
+}
+
+fn display_target() -> El {
+    col()
+        .key("open-display")
+        .role("button")
+        .label("Open display")
+        .focusable(true)
+        .press_on_return()
+        .hover_group()
+        .on_press(State::open_display)
+}
+
+fn audience_preview(s: &State, cx: &Cx<State>, width: f32) -> El {
+    let height = width * 9. / 16.;
+    let output = projection(s, cx, s.live, width, "monitor", s.live_outgoing.as_ref())
+        .unwrap_or_else(|| {
+            col()
+                .key("monitor-black")
+                .transition(rune::Transition::none())
+                .size(width, height)
+                .center()
+                .fill(Color::BLACK)
+                .child(label("Black screen", 14., MUTED))
+        });
+    let chip = row()
+        .center()
+        .gap(7.)
+        .h(30.)
+        .px(12.)
+        .radius(15.)
+        .fill(c(RAISED))
+        .border(1., c(0x536883))
+        .child(icon(&DISPLAY_ICON, 16.).color(c(WHITE)))
+        .child(label("Open display", 13., WHITE));
+    display_target().size(width, height).child(output).child(
+        row()
+            .absolute(0., height - 40.)
+            .w(width)
+            .justify_center()
+            .group_opacity(0., 1.)
+            .child(chip),
+    )
 }
 
 fn playback_label(s: &State) -> El {
@@ -824,25 +879,11 @@ fn presentation_controls(s: &State, compact: bool, separate_pickers: bool) -> El
         }
         if !s.audience_open && cfg!(target_arch = "wasm32") {
             actions = actions.child(label("Disconnected", 14., LIVE));
-        } else if !s.audience_open {
-            actions = actions.child(
-                icon_control("reopen", "Reopen audience", &DISPLAY_ICON).on_press(
-                    |s: &mut State, tx: &mut Tx| {
-                        tx.open_shared_window(super::audience_window());
-                        s.audience_open = true;
-                    },
-                ),
-            );
         }
     }
     if s.audience_open || !cfg!(target_arch = "wasm32") {
         actions = actions.child(playback_controls(s));
     }
-    #[cfg(target_arch = "wasm32")]
-    let actions = actions.child(
-        icon_control("open-display", "Open display", &DISPLAY_ICON)
-            .on_press(|_: &mut State, _: &mut Tx| super::web::open_display()),
-    );
     actions
 }
 
@@ -1062,59 +1103,20 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
         .grow(1.)
         .gap(12.)
         .scroll(ScrollSpec::default())
-        .child(label(
-            if s.live.is_some() {
-                "●  Audience"
-            } else {
-                "Audience"
-            },
-            17.,
-            if s.live.is_some() { LIVE } else { WHITE },
-        ));
-    rail = if let Some(output) =
-        projection(s, cx, s.live, right, "monitor", s.live_outgoing.as_ref())
-    {
-        let rail = rail.child(output);
-        if let Some(l) = s.live {
-            rail.child(
-                label(
-                    format!(
-                        "{}  ·  {}",
-                        s.frame_deck(l).title,
-                        s.frame_deck(l).pages[l.page].number
-                    ),
-                    14.,
-                    MUTED,
-                )
-                .key("monitor-caption")
-                .truncate(),
+        .child(audience_heading(s))
+        .child(audience_preview(s, cx, right));
+    if let Some(live) = s.live {
+        let deck = s.frame_deck(live);
+        rail = rail.child(
+            label(
+                format!("{}  ·  {}", deck.title, deck.pages[live.page].number),
+                14.,
+                MUTED,
             )
-        } else {
-            rail
-        }
-    } else {
-        rail.child(
-            col()
-                .key("monitor-black")
-                .transition(rune::Transition::none())
-                .size(right, right * 9. / 16.)
-                .center()
-                .fill(Color::BLACK)
-                .child(label(
-                    if s.audience_open {
-                        "Black screen"
-                    } else {
-                        if cfg!(target_arch = "wasm32") {
-                            "Disconnected"
-                        } else {
-                            "Window closed"
-                        }
-                    },
-                    14.,
-                    MUTED,
-                )),
-        )
-    };
+            .key("monitor-caption")
+            .truncate(),
+        );
+    }
     if p.media {
         rail = rail.child(label("Original media omitted", 14., GOLD).key("media"))
     }
@@ -1213,7 +1215,7 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         let header_height = if single_row { 66. } else { 110. };
         return root.child(library(s, cx, w - 20., (h - header_height).max(0.)));
     }
-    let reserved = if single_row { 226. } else { 270. };
+    let reserved = if single_row { 252. } else { 296. };
     let width = (w - 20.).min((h - reserved).max(64.) * 16. / 9.).max(1.);
     let mut cues = col()
         .min_h(0.)
@@ -1250,20 +1252,22 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             move |s| s.go(i),
         ))
     }
-    let output = s
+    let caption = s
         .live
         .map(|live| {
             let deck = s.frame_deck(live);
-            format!(
-                "●  Audience   {} · {}",
-                deck.title, deck.pages[live.page].number
-            )
+            format!("{} · {}", deck.title, deck.pages[live.page].number)
         })
-        .unwrap_or_else(|| "Audience   Black screen".into());
+        .unwrap_or_else(|| "Black screen".into());
     root.child(
-        row()
-            .justify_end()
-            .child(label(output, 14., if s.live.is_some() { LIVE } else { MUTED }).truncate()),
+        display_target().radius(7.).hover(c(RAISED)).child(
+            row()
+                .items_center()
+                .gap(10.)
+                .child(audience_heading(s))
+                .child(label(caption, 14., MUTED).min_w(0.).grow(1.).truncate())
+                .child(icon(&DISPLAY_ICON, 18.).color(c(WHITE))),
+        ),
     )
     .child(
         row().justify_center().child(

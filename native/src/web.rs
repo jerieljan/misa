@@ -141,8 +141,10 @@ pub fn receive(event: &str, data: String) {
                 next.remote = s.remote.take();
                 next.live = s.live;
                 next.audience_open = s.audience_open;
+                next.displays = s.displays;
                 *s = next;
             }
+            "displays" => s.displays = data.parse().unwrap_or_default(),
             "online" => {
                 s.audience_open = data == "true";
                 if !s.audience_open {
