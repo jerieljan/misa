@@ -86,7 +86,7 @@ pub fn receive(event: &str, data: String) {
                     return;
                 };
                 if v.is_null() {
-                    s.outgoing = None;
+                    s.live_outgoing = None;
                     s.remote = None;
                     s.live = None;
                     return;
@@ -99,11 +99,7 @@ pub fn receive(event: &str, data: String) {
                     return;
                 };
                 v["slides"] = json!([page]);
-                let effect = if s.decks.is_empty() {
-                    Transition::parse(v["transition"].as_str().unwrap_or_default())
-                } else {
-                    Transition::None
-                };
+                let effect = Transition::parse(v["transition"].as_str().unwrap_or_default());
                 let Some(deck) = library::parse(vec![v]).pop() else {
                     return;
                 };

@@ -229,9 +229,35 @@ fn draw_slide(
     }
     screen
 }
-fn projection(s: &State, cx: &Cx<State>, f: Frame, width: f32) -> El {
-    let still = || slide(s, f, width, "audience").key("output");
-    let Some(old) = &s.outgoing else {
+fn preview(s: &State, cx: &Cx<State>, width: f32) -> El {
+    projection(
+        s,
+        cx,
+        s.selected,
+        width,
+        "preview",
+        s.preview_outgoing.as_ref(),
+    )
+}
+
+fn projection(
+    s: &State,
+    cx: &Cx<State>,
+    f: Frame,
+    width: f32,
+    slot: &'static str,
+    outgoing: Option<&super::Outgoing>,
+) -> El {
+    // Only the slide effect should animate these layers, even on button-driven commits.
+    let surface = || {
+        col()
+            .size(width, width * 9. / 16.)
+            .key(slot)
+            .instant_changes()
+            .transition(rune::Transition::none())
+    };
+    let still = || surface().child(slide(s, f, width, slot));
+    let Some(old) = outgoing else {
         return still();
     };
     let now = cx.unix_ms();
@@ -260,7 +286,7 @@ fn projection(s: &State, cx: &Cx<State>, f: Frame, width: f32) -> El {
         from,
         old.frame,
         width,
-        "previous",
+        &format!("{slot}-previous"),
         moving.then(|| Move {
             other: &pages(to, f.theme)[f.part].lines,
             other_alignment: alignment(to, f.theme),
@@ -273,7 +299,7 @@ fn projection(s: &State, cx: &Cx<State>, f: Frame, width: f32) -> El {
         to,
         f,
         width,
-        "audience",
+        slot,
         moving.then(|| Move {
             other: &pages(from, old.frame.theme)[old.frame.part].lines,
             other_alignment: alignment(from, old.frame.theme),
@@ -298,10 +324,9 @@ fn projection(s: &State, cx: &Cx<State>, f: Frame, width: f32) -> El {
     } else {
         incoming.opacity(eased)
     };
-    col()
-        .size(width, width * 9. / 16.)
-        .child(outgoing.key("previous-output"))
-        .child(incoming.key("output").absolute(0., 0.))
+    surface()
+        .child(outgoing.key(format!("{slot}-outgoing")))
+        .child(incoming.key(format!("{slot}-incoming")).absolute(0., 0.))
 }
 
 pub fn audience(s: &State, cx: &mut Cx<State>) -> El {
@@ -313,7 +338,14 @@ pub fn audience(s: &State, cx: &mut Cx<State>) -> El {
         .fill(Color::BLACK)
         .on_double_press(|_: &mut State, tx: &mut Tx| tx.toggle_full_screen());
     if let Some(f) = s.live {
-        root = root.child(projection(s, cx, f, w.min(h * 16. / 9.)))
+        root = root.child(projection(
+            s,
+            cx,
+            f,
+            w.min(h * 16. / 9.),
+            "output",
+            s.live_outgoing.as_ref(),
+        ))
     }
     root
 }
@@ -410,7 +442,7 @@ fn library_button() -> El {
     })
 }
 
-fn library(s: &State, w: f32, h: f32) -> El {
+fn library(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
     let wide = w >= 1200. && w >= h * 1.5;
     let preview_width = if wide {
         (w * 0.36).clamp(420., 720.)
@@ -540,7 +572,7 @@ fn library(s: &State, w: f32, h: f32) -> El {
     } else {
         (preview_width - 40.).min((preview_height - 112.).max(64.) * 16. / 9.)
     };
-    let preview = library_preview(s, deck, page, slide_width);
+    let preview = library_preview(s, cx, deck, page, slide_width);
     let layout = row().key("library").grow(1.).min_h(0.);
     if wide {
         layout
@@ -664,7 +696,7 @@ fn presentation_title(s: &State, size: f32) -> El {
     row().min_w(0.).grow(1.).items_center().child(content)
 }
 
-fn library_preview(s: &State, deck: usize, page: usize, width: f32) -> El {
+fn library_preview(s: &State, cx: &Cx<State>, deck: usize, page: usize, width: f32) -> El {
     let f = Frame {
         deck,
         page,
@@ -692,12 +724,16 @@ fn library_preview(s: &State, deck: usize, page: usize, width: f32) -> El {
         }
     }
     if let Some(f) = s.live {
-        detail = detail.child(label("●  Audience", 16., LIVE)).child(slide(
-            s,
-            f,
-            width * 0.52,
-            "library-monitor",
-        ));
+        detail = detail
+            .child(label("●  Audience", 16., LIVE))
+            .child(projection(
+                s,
+                cx,
+                f,
+                width * 0.52,
+                "library-monitor",
+                s.live_outgoing.as_ref(),
+            ));
     }
     detail
 }
@@ -784,7 +820,7 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
         cx.press_on_return();
     }
     if w < 940. || h < 530. {
-        return compact(s, w, h);
+        return compact(s, cx, w, h);
     }
     let left = (w * 0.18).clamp(182., 310.);
     let right = (w * 0.23).clamp(226., 430.);
@@ -812,7 +848,7 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
         .fill(c(INK))
         .child(bar.child(presentation_controls(s, false)));
     if browsing {
-        return root.child(library(s, w, h - 66.));
+        return root.child(library(s, cx, w, h - 66.));
     }
     let mut timeline = col()
         .key("timeline")
@@ -894,7 +930,7 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
                         ))
                         .child(label(&p.section, 14., GOLD).truncate()),
                 )
-                .child(slide(s, f, sw, "preview").key("preview"))
+                .child(preview(s, cx, sw))
                 .child(paging(s, sw)),
         ),
     );
@@ -982,24 +1018,32 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
             if s.live.is_some() { LIVE } else { WHITE },
         ));
     rail = if let Some(l) = s.live {
-        rail.child(slide(s, l, right, "monitor").key("monitor"))
-            .child(
-                label(
-                    format!(
-                        "{}  ·  {}",
-                        s.frame_deck(l).title,
-                        s.frame_deck(l).pages[l.page].number
-                    ),
-                    14.,
-                    MUTED,
-                )
-                .key("monitor-caption")
-                .truncate(),
+        rail.child(projection(
+            s,
+            cx,
+            l,
+            right,
+            "monitor",
+            s.live_outgoing.as_ref(),
+        ))
+        .child(
+            label(
+                format!(
+                    "{}  ·  {}",
+                    s.frame_deck(l).title,
+                    s.frame_deck(l).pages[l.page].number
+                ),
+                14.,
+                MUTED,
             )
+            .key("monitor-caption")
+            .truncate(),
+        )
     } else {
         rail.child(
             col()
                 .key("monitor-black")
+                .transition(rune::Transition::none())
                 .size(right, right * 9. / 16.)
                 .center()
                 .fill(Color::BLACK)
@@ -1073,7 +1117,7 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
 
 // Keep projection controls on screen when the presenter shares a small laptop
 // screen with another app. The long cue list scrolls independently.
-fn compact(s: &State, w: f32, h: f32) -> El {
+fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
     let f = s.selected;
     let d = s.deck();
     let p = &d.pages[f.page];
@@ -1108,7 +1152,7 @@ fn compact(s: &State, w: f32, h: f32) -> El {
         .child(header);
     if browsing {
         let header_height = if single_row { 66. } else { 110. };
-        return root.child(library(s, w - 20., (h - header_height).max(0.)));
+        return root.child(library(s, cx, w - 20., (h - header_height).max(0.)));
     }
     let reserved = if single_row { 226. } else { 270. };
     let width = (w - 20.).min((h - reserved).max(64.) * 16. / 9.).max(1.);
@@ -1172,7 +1216,7 @@ fn compact(s: &State, w: f32, h: f32) -> El {
                     14.,
                     if s.following { LIVE } else { MUTED },
                 ))
-                .child(slide(s, f, width, "preview"))
+                .child(preview(s, cx, width))
                 .child(paging(s, width)),
         ),
     )

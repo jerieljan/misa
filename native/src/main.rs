@@ -64,7 +64,8 @@ struct State {
     selected: Frame,
     live: Option<Frame>,
     transition: Transition,
-    outgoing: Option<Outgoing>,
+    preview_outgoing: Option<Outgoing>,
+    live_outgoing: Option<Outgoing>,
     following: bool,
     positions: Vec<usize>,
     service: Option<Frame>,
@@ -132,7 +133,8 @@ impl State {
             selected,
             live: None,
             transition: Transition::None,
-            outgoing: None,
+            preview_outgoing: None,
+            live_outgoing: None,
             following: false,
             positions,
             service: None,
@@ -155,20 +157,35 @@ impl State {
     fn deck(&self) -> &Deck {
         &self.decks[self.selected.deck]
     }
+    fn select(&mut self, frame: Frame) {
+        if frame == self.selected {
+            return;
+        }
+        self.preview_outgoing = (self.transition != Transition::None).then(|| Outgoing {
+            frame: self.selected,
+            remote: None,
+            effect: self.transition,
+            started: Default::default(),
+        });
+        self.selected = frame;
+    }
     fn open(&mut self, d: usize, page: usize) {
         if self.deck().kind == "service" {
             self.service = Some(self.selected)
         }
         self.positions[self.selected.deck] = self.selected.page;
         self.strip_offset = 0;
-        self.selected.part = 0;
-        self.selected.deck = d;
-        self.selected.page = page;
+        self.select(Frame {
+            deck: d,
+            page,
+            part: 0,
+            ..self.selected
+        });
         self.following = false;
         self.search = None;
     }
     fn show(&mut self, frame: Frame, remote: Option<Deck>, effect: Transition) {
-        self.outgoing = self
+        self.live_outgoing = self
             .live
             .filter(|&old| effect != Transition::None && (old != frame || remote.is_some()))
             .map(|old| Outgoing {
@@ -202,26 +219,35 @@ impl State {
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.live = None;
-            self.outgoing = None;
+            self.live_outgoing = None;
         }
         self.following = false
     }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {
             self.hold();
-            if !self.selected.theme.plain() || !theme.plain() {
-                self.selected.part = 0;
-            }
-            self.selected.theme = theme;
+            let part = if self.selected.theme.plain() && theme.plain() {
+                self.selected.part
+            } else {
+                0
+            };
+            self.select(Frame {
+                theme,
+                part,
+                ..self.selected
+            });
         }
     }
     fn go(&mut self, i: usize) {
         self.move_to(i, 0)
     }
     fn move_to(&mut self, i: usize, part: usize) {
-        self.selected.part = part;
+        self.select(Frame {
+            page: i,
+            part,
+            ..self.selected
+        });
         self.strip_offset = 0;
-        self.selected.page = i;
         if self.deck().pages[i].hidden {
             self.following = false
         }
