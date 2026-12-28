@@ -17,7 +17,7 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 | Action | Control |
 | --- | --- |
 | Search titles, filenames or text | / then type, ↑ ↓ to choose, Enter to open, Esc to cancel |
-| Adjust readability | Choose **Aa** to set a preset, line counts and text sizes. Use **Done** or Escape to close the controls. |
+| Adjust readability | Choose **Aa** to set a preset, line counts and text sizes. Click outside the popover or press Escape to close it. |
 | Change versions or switch themes | Use the header controls or choose a source file in the library |
 | Show the preview | Play or F |
 | Keep presenting across song, version and theme changes | Lock while live. Unlock to restore automatic pauses. |

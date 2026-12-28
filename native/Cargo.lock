@@ -79,6 +79,7 @@ name = "misa"
 version = "0.1.0"
 dependencies = [
  "rune",
+ "rune-kit-core",
  "rune-text",
  "serde",
  "serde_json",
@@ -338,6 +339,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-headless"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be4894a3e5b090bd#5f44235e35c2e9abc55c1099be4894a3e5b090bd"
+dependencies = [
+ "rune",
+]
+
+[[package]]
 name = "rune-host"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be4894a3e5b090bd#5f44235e35c2e9abc55c1099be4894a3e5b090bd"
@@ -414,6 +423,19 @@ source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be48
 name = "rune-justify"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be4894a3e5b090bd#5f44235e35c2e9abc55c1099be4894a3e5b090bd"
+
+[[package]]
+name = "rune-kit-core"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=5f44235e35c2e9abc55c1099be4894a3e5b090bd#5f44235e35c2e9abc55c1099be4894a3e5b090bd"
+dependencies = [
+ "procwatch",
+ "rune",
+ "rune-core",
+ "rune-headless",
+ "rune-motion",
+ "rune-unicode",
+]
 
 [[package]]
 name = "rune-layout"

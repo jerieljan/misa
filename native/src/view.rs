@@ -874,20 +874,22 @@ fn playback_controls(s: &State) -> El {
         .child(stop)
 }
 
-fn readability_button(s: &State, compact: bool) -> El {
+fn readability_button(s: &State) -> El {
     let description = format!("Readability · {}", s.selected.profile.name());
     control_frame("readability", &description)
         .help(description)
+        .has_popup(HasPopup::Dialog)
+        .expanded(s.settings_open)
         .press_on_return()
-        .px(9.)
-        .gap(6.)
+        .w(40.)
+        .px(0.)
         .child(label("Aa", 16., if s.settings_open { GOLD } else { WHITE }))
-        .child(if compact {
-            el()
-        } else {
-            label(s.selected.profile.name(), 14., WHITE)
+        .on_press(|s: &mut State, tx: &mut Tx| {
+            s.settings_open = !s.settings_open;
+            if s.settings_open {
+                tx.focus_when_shown("profile", true);
+            }
         })
-        .on_press(|s: &mut State, _: &mut Tx| s.settings_open = !s.settings_open)
 }
 
 fn setting(
@@ -903,8 +905,8 @@ fn setting(
         .press_on_return()
         .px(8.)
         .gap(6.)
-        .child(label(title, 13., MUTED))
-        .child(label(value, 14., WHITE))
+        .grow(1.)
+        .child(label(value, 14., WHITE).truncate())
         .child(icon(&CHEVRON_DOWN, 12.).color(c(MUTED)))
         .on_press(move |_: &mut State, tx: &mut Tx| {
             let menu = PopupMenu::new()
@@ -927,31 +929,20 @@ fn setting(
         })
 }
 
-fn settings_height(s: &State, w: f32) -> f32 {
-    if !s.settings_open || s.search.is_some() {
-        0.
-    } else if w < 570. {
-        142.
-    } else if w < 940. {
-        98.
-    } else {
-        54.
-    }
-}
-fn settings(s: &State, w: f32) -> El {
+fn settings(s: &State, w: f32, h: f32) -> El {
+    use rune_kit_core::{Kit, RangeHandle, RangeSlider};
+    let width = (w - 16.).clamp(1., 300.);
     let p = s.selected.profile;
+    let caption = |name: &str, profile: Profile| {
+        format!("{name} ({}–{} lines)", profile.preferred, profile.max)
+    };
     let preset = setting(
         "profile",
         "Preset",
-        p.name().into(),
+        caption(p.name(), p),
         Profile::PRESETS
-            .iter()
-            .map(|(name, pr)| {
-                (
-                    format!("{name} · {} lines, up to {}", pr.preferred, pr.max),
-                    *pr,
-                )
-            })
+            .into_iter()
+            .map(|(name, pr)| (caption(name, pr), pr))
             .collect(),
         p,
     );
@@ -992,67 +983,64 @@ fn settings(s: &State, w: f32) -> El {
         p,
     );
     let percent = |n: usize| format!("{}%", n as f32 / 10.);
-    let size = setting(
-        "size",
-        "Text",
-        percent(p.size),
-        (50..=180)
-            .step_by(5)
-            .map(|n| {
-                (
-                    percent(n),
-                    Profile {
-                        size: n,
-                        minimum: p.minimum.min(n),
-                        ..p
-                    },
-                )
-            })
-            .collect(),
-        p,
-    );
-    let minimum = setting(
-        "minimum",
-        "Min",
-        percent(p.minimum),
-        (50..=p.size)
-            .step_by(5)
-            .map(|n| (percent(n), Profile { minimum: n, ..p }))
-            .collect(),
-        p,
-    );
-    let done = button("close-settings", "Done", |s| s.settings_open = false);
-    let group = || row().gap(6.).items_center();
-    let mut panel = col()
-        .h(settings_height(s, w))
-        .gap(8.)
-        .center()
-        .fill(c(PANEL));
-    let status = if s.save_failed {
-        label("Unsaved", 13., GOLD)
+    let mut kit = Kit::neutral(true);
+    kit.c.bg_accent = c(GOLD);
+    kit.c.layer_03 = c(0x627690);
+    let slider = RangeSlider::new("text-size", p.minimum as f32, p.size as f32)
+        .range(50.0..=180.0)
+        .step(5.)
+        .width((width - 32.).max(1.))
+        .low_label("Minimum text size")
+        .high_label("Preferred text size")
+        .low_value_text(percent(p.minimum))
+        .high_value_text(percent(p.size))
+        .on_change(|s: &mut State, handle, value, done| {
+            let mut profile = s.selected.profile;
+            match handle {
+                RangeHandle::Low => profile.minimum = value as usize,
+                RangeHandle::High => profile.size = value as usize,
+            }
+            s.adjust_readability(profile, done);
+        })
+        .build(&kit);
+    // On tall, narrow screens keep the slide visible above the controls.
+    let (anchor, align) = if w < 940. && h >= (w - 20.) * 9. / 16. + 380. {
+        ("preview", rune::Align::Center)
     } else {
-        el()
+        ("readability", rune::Align::Start)
     };
-    if w < 570. {
-        panel = panel
-            .child(group().child(preset).child(status).child(done))
-            .child(group().child(preferred).child(maximum))
-            .child(group().child(size).child(minimum));
-    } else if w < 940. {
-        panel = panel
-            .child(group().child(preset).child(preferred).child(maximum))
-            .child(group().child(size).child(minimum).child(status).child(done));
-    } else {
-        panel = panel.child(
-            group()
-                .child(preset)
+    let mut panel = col()
+        .key("readability-panel")
+        .role("dialog")
+        .label("Readability")
+        .anchored(anchor, rune::Side::Bottom, align, 8.)
+        .modal(true, |s: &mut State| s.settings_open = false)
+        .w(width)
+        .padding(16.)
+        .gap(10.)
+        .radius(12.)
+        .fill(c(PANEL))
+        .border(1., c(0x536883))
+        .child(row().child(preset))
+        .child(
+            row()
+                .items_center()
+                .gap(10.)
+                .child(label("Lines", 14., WHITE))
                 .child(preferred)
-                .child(maximum)
-                .child(size)
-                .child(minimum)
-                .child(status)
-                .child(done),
+                .child(label("–", 14., MUTED))
+                .child(maximum),
+        )
+        .child(slider)
+        .child(
+            row()
+                .center()
+                .gap(6.)
+                .child(label(format!("Text {}", percent(p.size)), 15., WHITE))
+                .child(label(format!("(Min {})", percent(p.minimum)), 15., MUTED)),
         );
+    if s.save_failed {
+        panel = panel.child(label("Unsaved", 13., GOLD));
     }
     panel
 }
@@ -1062,7 +1050,7 @@ fn pickers(s: &State, compact: bool) -> El {
         .items_center()
         .gap(if compact { 6. } else { 10. })
         .child(theme_picker(s.selected.theme))
-        .child(readability_button(s, compact))
+        .child(readability_button(s))
         .child(transition_picker(s.transition, compact))
 }
 
@@ -1112,22 +1100,30 @@ fn paging(s: &State, width: f32) -> El {
 
 pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     let (w, h) = cx.window_size();
+    if s.search.is_some() {
+        cx.press_on_return();
+    }
+    let root = if w < 940. || h < 530. {
+        compact(s, cx, w, h)
+    } else {
+        wide(s, cx, w, h)
+    };
+    if s.settings_open && s.search.is_none() {
+        root.child(settings(s, w, h))
+    } else {
+        root
+    }
+}
+
+fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
     let f = s.selected;
     let deck = s.deck();
     let p = &deck.pages[f.page];
     let browsing = s.search.is_some();
-    if browsing {
-        cx.press_on_return();
-    }
-    if w < 940. || h < 530. {
-        return compact(s, cx, w, h);
-    }
     let left = (w * 0.18).clamp(182., 310.);
     let right = (w * 0.23).clamp(226., 430.);
     let mid = (w - left - right - 64.).max(1.);
-    let sw = mid
-        .min((h - settings_height(s, w) - 336.) * 16. / 9.)
-        .max(1.);
+    let sw = mid.min((h - 336.) * 16. / 9.).max(1.);
     let mut bar = row().h(66.).px(20.).items_center().gap(12.).fill(c(PANEL));
     if browsing {
         bar = bar
@@ -1152,11 +1148,6 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     if browsing {
         return root.child(library(s, cx, w, h - 66.));
     }
-    let root = if s.settings_open {
-        root.child(settings(s, w))
-    } else {
-        root
-    };
     let mut timeline = col()
         .key("timeline")
         .w(left)
@@ -1418,14 +1409,7 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         let header_height = if single_row { 66. } else { 110. };
         return root.child(library(s, cx, w - 20., (h - header_height).max(0.)));
     }
-    let root = if s.settings_open {
-        root.child(settings(s, w))
-    } else {
-        root
-    };
-    let reserved = if single_row { 252. } else { 296. }
-        + settings_height(s, w)
-        + if s.settings_open { 10. } else { 0. };
+    let reserved = if single_row { 252. } else { 296. };
     let width = (w - 20.).min((h - reserved).max(64.) * 16. / 9.).max(1.);
     let mut cues = col()
         .min_h(0.)

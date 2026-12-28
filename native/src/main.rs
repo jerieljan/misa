@@ -254,12 +254,15 @@ impl State {
         self.publish();
     }
     fn publish(&mut self) {
+        self.publish_with(self.transition);
+    }
+    fn publish_with(&mut self, effect: Transition) {
         if self.audience_open && !self.deck().pages[self.selected.page].hidden {
             #[cfg(target_arch = "wasm32")]
-            web::publish(self);
+            web::publish(self, effect);
             #[cfg(not(target_arch = "wasm32"))]
             {
-                self.show(Some(self.selected), None, self.transition);
+                self.show(Some(self.selected), None, effect);
             }
             if self.playback == Playback::Preview {
                 self.playback = Playback::Live;
@@ -295,16 +298,24 @@ impl State {
         self.playback = Playback::Preview;
     }
     fn readability(&mut self, profile: Profile) {
+        self.adjust_readability(profile, true);
+    }
+    fn adjust_readability(&mut self, profile: Profile, done: bool) {
+        // A drag can end at the value already shown by its last move.
+        if done {
+            self.save_failed = !profile.save();
+        }
         if profile == self.selected.profile {
             return;
         }
-        self.save_failed = !profile.save();
-        self.select(Frame {
-            profile,
-            part: 0,
-            ..self.selected
-        });
-        self.follow_or_pause();
+        self.preview_outgoing = None;
+        self.selected.profile = profile;
+        self.selected.part = 0;
+        if self.playback == Playback::Locked {
+            self.publish_with(Transition::None);
+        } else {
+            self.pause();
+        }
     }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {
@@ -361,6 +372,7 @@ impl State {
         }
     }
     fn search(&mut self, q: String) {
+        self.settings_open = false;
         if self.search.is_none() {
             self.input = rune::TextEdit::new(&q);
             self.kind = ""
@@ -443,6 +455,11 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
     } else {
         match &e.key {
             Key::Escape if s.settings_open => s.settings_open = false,
+            Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown
+                if s.settings_open =>
+            {
+                return false;
+            }
             Key::Right | Key::Down | Key::PageDown => s.step(1),
             Key::Left | Key::Up | Key::PageUp => s.step(-1),
             Key::Text(t) => match t.to_lowercase().as_str() {
@@ -460,8 +477,8 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                             | "profile"
                             | "preferred"
                             | "maximum"
-                            | "size"
-                            | "minimum"
+                            | "text-size-low"
+                            | "text-size-high"
                             | "find"
                             | "theme"
                             | "transition"

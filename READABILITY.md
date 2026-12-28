@@ -2,7 +2,7 @@
 
 ## Before Mass
 
-Open a familiar song, select **Aa** beside the theme, and choose a preset. Start with the smallest or most distant screen the congregation needs to read. Check the preview, step through a verse and a refrain, and look at the result from the back pew. If the words look small, raise **Text**. If a page feels crowded, lower **Line limit**. Use **Done** or Escape to close the controls.
+Open a familiar song, select **Aa** beside the theme, and choose a preset. Start with the smallest or most distant screen the congregation needs to read. Check the preview, step through a verse and a refrain, and look at the result from the back pew. If the words look small, raise **Text**. If a page feels crowded, lower the right-hand line count. Click outside the popover or press Escape to close it.
 
 | Preset | Aim for | Line limit | Text | Minimum |
 | --- | ---: | ---: | ---: | ---: |
@@ -13,7 +13,7 @@ Open a familiar song, select **Aa** beside the theme, and choose a preset. Start
 
 The percentages refer to slide height. A short line stays at the preferred size. Misa counts visible lyric lines after wrapping. Blank lines, titles and credits use space but do not count toward the limit. Advent has less room for text than Paper. A six-line stanza can become two three-line pages with a four-line limit.
 
-**Aim for** guides page balance. **Line limit** sets the maximum for responsive pages. Both accept 1 to 8 lines. **Text** and **Min** accept 5% to 18% in half-point steps. The controls keep the target and limit in order. Adjust any value to customize the profile. The browser saves it for the current site. Desktop saves it in the user's Misa configuration directory. Rehearsal leaves these preferences alone.
+Under **Lines**, the left number guides page balance. The right number sets the maximum for responsive pages. Both accept 1 to 8 lines. Drag the left handle to set **Min** and the right handle to set **Text**. Both range from 5% to 18% in half-point steps. The preview updates as you drag. The controls keep the target and limit in order. Adjust any value to customize the profile. The browser saves it for the current site. Desktop saves it in the user's Misa configuration directory. Rehearsal leaves these preferences alone.
 
 Changing readability returns to the first part of the selected slide. Misa holds the audience page until **Play**, except when **Lock** is active. In that case changes go live immediately. All connected displays receive the same part and measured lines. An audience computer cannot independently advance or reflow it.
 
