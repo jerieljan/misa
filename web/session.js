@@ -100,11 +100,44 @@ async function loadArtwork() {
 
 // Software rendering spends most of each frame rasterizing pixels on one CPU thread.
 // Keep native resolution whenever WebGPU is available, and bound pixel count on CPU fallback.
-async function usesCpu() {
+async function detectRenderer() {
+  const view = display ? 'audience display' : 'presenter view'
+  if (!window.isSecureContext) {
+    const localUrl =
+      'http://127.0.0.1' + (location.port ? ':' + location.port : '') + (display ? '/display' : '/')
+    return {
+      cpu: true,
+      warning:
+        `[Misa] Running ${view} on an insecure HTTP address (${location.origin}), so this browser disabled WebGPU. ` +
+        'Falling back to CPU software rendering with capped resolution; scrolling and transitions may run at a lower frame rate. ' +
+        `Open ${localUrl} on the server computer, or serve Misa over trusted HTTPS on a LAN, for hardware WebGPU acceleration.`,
+    }
+  }
+  if (!navigator.gpu) {
+    return {
+      cpu: true,
+      warning:
+        `[Misa] WebGPU is not supported by this browser. Running ${view} with CPU software rendering ` +
+        'and capped resolution; scrolling and transitions may run at a lower frame rate.',
+    }
+  }
   try {
-    return !(await navigator.gpu?.requestAdapter())
-  } catch {
-    return true
+    if (!(await navigator.gpu.requestAdapter())) {
+      return {
+        cpu: true,
+        warning:
+          `[Misa] No WebGPU adapter is available. Running ${view} with CPU software rendering ` +
+          'and capped resolution; scrolling and transitions may run at a lower frame rate.',
+      }
+    }
+    return { cpu: false, warning: '' }
+  } catch (error) {
+    return {
+      cpu: true,
+      warning:
+        `[Misa] WebGPU adapter request failed (${error?.message || error}). Running ${view} with CPU software rendering ` +
+        'and capped resolution; scrolling and transitions may run at a lower frame rate.',
+    }
   }
 }
 
@@ -117,7 +150,7 @@ function cpuScale() {
 }
 
 async function start() {
-  const cpuPromise = usesCpu()
+  const rendererPromise = detectRenderer()
   const artworkPromise = loadArtwork()
   if (!display) {
     notice.textContent = 'Opening Misa…'
@@ -133,7 +166,8 @@ async function start() {
     catalog = initial.data
     revision = initial.revision
   }
-  const [art, cpu] = await Promise.all([artworkPromise, cpuPromise])
+  const [art, renderer] = await Promise.all([artworkPromise, rendererPromise])
+  if (renderer.warning) console.warn(renderer.warning)
   window.misa = {
     display: () => display,
     pixelRatio: cpuScale,
@@ -152,7 +186,7 @@ async function start() {
     send,
     openDisplay: () => window.open('/display', 'misa-display'),
   }
-  const runtime = await import(cpu ? '/misa-cpu.js' : '/misa.js')
+  const runtime = await import(renderer.cpu ? '/misa-cpu.js' : '/misa.js')
   receive = runtime.receive
   await runtime.default()
   document.title = display ? 'Misa · Audience' : 'Misa'

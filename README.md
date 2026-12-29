@@ -28,7 +28,7 @@ bun run lan
 ```
 
 1. Open [the presenter](http://127.0.0.1:5173/) on that computer. Leave the terminal running.
-2. On the projector computer, open the **Display** address printed in the terminal for your shared network. Double-click the display to toggle full screen. On a single computer, click the **Audience** preview to open the display and move that window to the projector. On compact screens, tap the **Audience** row. The count below **Audience** shows how many displays are connected.
+2. On the projector computer, open the **LAN display** address printed in the terminal for your shared network. On the same computer as the server, open the local **Display** address (`http://127.0.0.1:5173/display`) or click the **Audience** preview so the browser keeps WebGPU acceleration. Double-click the display to toggle full screen. On compact screens, tap the **Audience** row. The count below **Audience** shows how many displays are connected.
 3. Press **/** and type a title or a few words. Use ↑ and ↓ to choose a result and Enter to open it. Choose a source file in the library for songs with multiple versions. Click a thumbnail or section to jump to it.
 4. Choose **Start** (**F**) to go live. Arrow keys and Space change the projected slide. **Freeze** (**H**) keeps the current slide on screen while you browse. **Stop** (**B**) returns to black and ends Following.
 5. By default, opening another presentation, switching versions, changing themes or returning to a service freezes the output. Select the blue **Freeze** button or press **F** to resume. Open a service before a song to save your place.
@@ -67,7 +67,17 @@ All 14 themes split long lyrics into parts. The small song title stays at the bo
 
 Anyone who can reach the LAN port can view the current slide. Presenter access is local unless you enable phone pairing. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
 
-The browser downloads the WebAssembly module, scripts and fonts from the presenter computer. No internet connection is needed during Mass. The first load transfers about 11 MB for the compressed WebAssembly module. Open the display before the service. [Rune’s experimental web target](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/WEB.md) can use WebGPU on localhost or trusted HTTPS. Expect CPU rendering on an ordinary HTTP network address. Check responsiveness on the actual projector computer.
+The browser downloads the WebAssembly module, scripts and fonts from the presenter computer. No internet connection is needed during Mass. The first load transfers about 11 MB for the compressed WebAssembly module. Open the display before the service.
+
+### Browser rendering and LAN performance
+
+[Rune’s web target](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/WEB.md) requires **WebGPU** for hardware-accelerated rendering. Because all modern browsers restrict WebGPU to secure contexts (`http://localhost`, `http://127.0.0.1`, or trusted `https://`), opening Misa over a plain LAN HTTP address such as `http://192.168.x.x:5173/display` disables WebGPU and falls back to single-threaded CPU software rendering. The same fallback happens in browsers or devices without a WebGPU adapter.
+
+When Misa falls back to CPU rendering, it logs a `[Misa]` warning in the browser console, caps rendering resolution to limit per-frame pixel work, and optimizes same-background transitions. Performance is still lower than WebGPU, especially for cross-theme illustrated wipes and scrolling on low-power devices (such as phones or Raspberry Pis).
+
+- **Same computer as the server:** Open `http://127.0.0.1:5173/display` instead of the LAN IP to keep full-resolution WebGPU rendering.
+- **Dedicated LAN displays:** Test transitions on the actual projector hardware first. For full WebGPU over a LAN, serve Misa behind trusted HTTPS (for example, a local reverse proxy with a trusted certificate) or, on managed Chromium kiosk displays, allow the server origin with `--unsafely-treat-insecure-origin-as-secure`.
+- **Fallback option:** Choose **None** as the transition if a low-power display device struggles with animated transitions.
 
 The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. [Allo Variable](https://allo.joshpuckett.me/), Source Serif 4, Bitter, Lexend Deca and Inter ship with the browser build for consistent text layout. Desktop Misa bundles the same text faces and runs independently of the web session.
 
