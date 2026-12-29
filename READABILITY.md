@@ -11,7 +11,7 @@ Open a familiar song, select **Aa** beside the theme, and choose a preset. Start
 | Projector (default) | 4 | 6 | 11.5% | 9% |
 | Large venue | 6 | 8 | 9% | 7% |
 
-The percentages refer to slide height. A short line stays at the preferred size. Misa counts visible lyric lines after wrapping. Blank lines, titles and credits use space but do not count toward the limit. Olive, Ember, Allo, Vigil and Parol reserve space along one side, so long lines can wrap sooner. Adoration allows wider lines but reserves space above the text. Lent centers lyrics in a narrow column. Marian aligns them to the right. Missal starts at the top left inside a double frame. Gaudete has the least vertical space, so expect more page turns. A six-line stanza can become two three-line pages with a four-line limit.
+The percentages refer to slide height. A short line stays at the preferred size. Misa counts visible lyric lines after wrapping. Blank lines, titles and credits use space but do not count toward the limit. Olive, Ember, Vigil and Parol reserve space along one side, so long lines can wrap sooner. Adoration allows wider lines but reserves space above the text. Spring keeps quiet water bands along the bottom edge. Lent centers lyrics in a narrow column. Marian aligns them to the right. Missal starts at the top left inside a double frame. Gaudete has the least vertical space, so expect more page turns. A six-line stanza can become two three-line pages with a four-line limit.
 
 On lyric slides, the small song title stays at the bottom even when the number of lines changes. Misa reserves room for it before choosing page turns. Standalone title cards and fixed slides keep their own layouts.
 

@@ -1,6 +1,5 @@
 mod adoration;
 mod advent;
-mod allo;
 mod ember;
 mod gaudete;
 mod layout;
@@ -12,6 +11,7 @@ mod parol;
 mod projection;
 mod readability;
 mod service;
+mod spring;
 mod theme;
 mod vigil;
 use readability::Profile;

@@ -35,12 +35,7 @@ impl Line {
         let px = self.size * scale;
         let style = TextStyle::new(px, self.weight);
         let label = self.minor || self.heading;
-        if theme == Theme::Allo && label && self.x.is_none() {
-            style
-                .family(Family::Named("Allo Variable"))
-                .optical_size(self.size)
-                .variations("'ROND' 15")
-        } else if theme.plain()
+        if theme.plain()
             || self.x.is_some()
             || (label
                 && matches!(
@@ -50,6 +45,7 @@ impl Line {
                         | Theme::Parol
                         | Theme::Ember
                         | Theme::Vigil
+                        | Theme::Spring
                         | Theme::Lent
                         | Theme::Marian
                         | Theme::Missal

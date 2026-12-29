@@ -53,7 +53,7 @@ The presenter starts with the **Ink** theme. Paper and Ink share line breaks and
 | Theme | Suggested use | Text layout |
 | --- | --- | --- |
 | Lent | Ash Wednesday, Lent, Holy Week and penitential services | A narrow column of ivory text between two crosses on violet |
-| Marian | Immaculate Conception, Assumption and the Rosary | Right-aligned text beside a crown of twelve gold stars on sapphire blue |
+| Marian | Immaculate Conception, Assumption and the Rosary | Right-aligned text beside a draped gold rosary on sapphire blue |
 | Missal | Readings, Mass responses, Ordinary Time and solemnities | Top-left charcoal text and red rubrics inside a double frame on parchment |
 | Gaudete | Third Sunday of Advent and fourth Sunday of Lent (Laetare) | Centered text above a band of rose and violet stained glass |
 | Olive | Ordinary Time | Left-aligned serif text beside an olive branch on deep green |
@@ -61,7 +61,7 @@ The presenter starts with the **Ink** theme. Paper and Ink share line breaks and
 | Vigil | Easter Vigil and Easter season | Warm ivory text beside a Paschal candle on a dark background |
 | Ember | Pentecost and feasts of martyrs | Centered serif text beside a red stained-glass flame |
 | Parol | Christmas and New Year | Centered ivory text beside a gold and red star lantern |
-| Allo | Baptisms and family Masses | Centered navy serif text beside a descending dove above water |
+| Spring | Baptisms and family Masses | Centered navy serif text above quiet baptismal water bands |
 
 All 14 themes split long lyrics into parts. The small song title stays at the bottom as you move through the verses. Standalone title cards keep their larger type. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the [song review queue](dist/READABILITY.md).
 

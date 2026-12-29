@@ -193,11 +193,7 @@ fn draw_slide(
             Theme::Gaudete => illustrated(root, super::gaudete::background),
             Theme::Ember => illustrated(root, super::ember::background),
             Theme::Parol => illustrated(root, super::parol::background),
-            Theme::Allo => illustrated(root, super::allo::background).child(
-                icon(&super::allo::DOVE, 160. * scale)
-                    .color(c(0x326372))
-                    .absolute(1360. * scale, 529. * scale),
-            ),
+            Theme::Spring => illustrated(root, super::spring::background),
         }
     };
     let area = layer.area();

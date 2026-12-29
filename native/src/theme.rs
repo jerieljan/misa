@@ -11,7 +11,7 @@ pub enum Theme {
     Vigil,
     Ember,
     Parol,
-    Allo,
+    Spring,
     Lent,
     Marian,
     Missal,
@@ -42,7 +42,7 @@ impl Theme {
         Self::Vigil,
         Self::Ember,
         Self::Parol,
-        Self::Allo,
+        Self::Spring,
         Self::Lent,
         Self::Marian,
         Self::Missal,
@@ -60,7 +60,7 @@ impl Theme {
             Self::Vigil => "Vigil",
             Self::Ember => "Ember",
             Self::Parol => "Parol",
-            Self::Allo => "Allo",
+            Self::Spring => "Spring",
             Self::Lent => "Lent",
             Self::Marian => "Marian",
             Self::Missal => "Missal",
@@ -78,7 +78,7 @@ impl Theme {
             Self::Vigil => "vigil",
             Self::Ember => "ember",
             Self::Parol => "parol",
-            Self::Allo => "allo",
+            Self::Spring => "spring",
             Self::Lent => "lent",
             Self::Marian => "marian",
             Self::Missal => "missal",
@@ -89,6 +89,7 @@ impl Theme {
         let id = match id {
             "vine" => "olive",
             "paschal" => "adoration",
+            "allo" => "spring",
             _ => id,
         };
         Self::ALL.into_iter().find(|t| t.id() == id)
@@ -174,7 +175,16 @@ impl Theme {
                 vertical: 0.5,
                 leading: 1.24,
             },
-            Self::Parol | Self::Ember | Self::Vigil | Self::Allo => TextArea {
+            Self::Spring => TextArea {
+                left: 96.,
+                top: 76.,
+                width: 1408.,
+                height: 690.,
+                horizontal: 0.5,
+                vertical: 0.5,
+                leading: 1.22,
+            },
+            Self::Parol | Self::Ember | Self::Vigil => TextArea {
                 left: 74.,
                 top: 90.,
                 width: 1220.,
@@ -205,7 +215,7 @@ impl Theme {
             | Self::Gaudete
             | Self::Olive
             | Self::Adoration => 650.,
-            Self::Ember | Self::Allo | Self::Vigil | Self::Parol => 560.,
+            Self::Ember | Self::Spring | Self::Vigil | Self::Parol => 560.,
             _ => 500.,
         }
     }
@@ -215,7 +225,7 @@ impl Theme {
             Self::Olive => 450.,
             Self::Adoration | Self::Lent | Self::Marian | Self::Gaudete => 500.,
             Self::Missal => 600.,
-            Self::Ember | Self::Allo => 480.,
+            Self::Ember | Self::Spring => 480.,
             _ => 400.,
         }
     }
@@ -232,7 +242,7 @@ impl Theme {
             Self::Olive => (0xf0fdf4, 0xfef3c7, 0xfde68a, 0xa7f3d0),
             Self::Adoration => (0x1c1917, 0x451a03, 0x50270a, 0x36312c),
             Self::Parol => (0xfffbeb, 0xfef3c7, 0xfcd34d, 0xfde68a),
-            Self::Allo => (0x172f42, 0x123e52, 0x235462, 0x315362),
+            Self::Spring => (0x172f42, 0x123e52, 0x235462, 0x315362),
             Self::Vigil => (0xfff8e9, 0xffe2a0, 0xffd47a, 0xe6cda1),
             Self::Ember => (0xffffff, 0xfff7ed, 0xffedd5, 0xffe4e6),
         };

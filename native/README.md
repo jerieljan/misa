@@ -32,11 +32,11 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 
 The selected transition applies to slide changes, text resizing, Start from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes freezes the output until you select the blue **Freeze** button or press F. With **Follow** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While following, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 
-Paper and Ink use Inter. Lent, Marian and Missal use Bitter for body text. Gaudete uses Lexend Deca. The remaining themes use Source Serif 4 for body text. Allo keeps Allo Variable for titles and credits. All 14 themes support [responsive lyrics](../READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
+Paper and Ink use Inter. Lent, Marian and Missal use Bitter for body text. Gaudete uses Lexend Deca. The remaining themes use Source Serif 4 for body text. All 14 themes support [responsive lyrics](../READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
 
 ## Drive Rune without opening windows
 
-Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. By default Misa opens the first service collection in the library. Set `MISA_THEME` to `paper`, `ink`, `advent`, `contrast`, `olive`, `adoration`, `vigil`, `ember`, `parol`, `allo`, `lent`, `marian`, `missal` or `gaudete` to choose the initial theme. Older settings `vine` and `paschal` still select Olive and Adoration. Run `misa rehearse engine-hash` to print the engine and font fingerprint used by `tools/certify.mjs`.
+Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. By default Misa opens the first service collection in the library. Set `MISA_THEME` to `paper`, `ink`, `advent`, `contrast`, `olive`, `adoration`, `vigil`, `ember`, `parol`, `spring`, `lent`, `marian`, `missal` or `gaudete` to choose the initial theme. Older settings `vine`, `paschal` and `allo` still select Olive, Adoration and Spring. Run `misa rehearse engine-hash` to print the engine and font fingerprint used by `tools/certify.mjs`.
 
 ```sh
 export MISA_DECK=mass-key-ab734e1a MISA_SLIDE=3
