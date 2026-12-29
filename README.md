@@ -65,11 +65,17 @@ The presenter starts with the **Ink** theme. Paper and Ink share line breaks and
 
 All 14 themes split long lyrics into parts. The small song title stays at the bottom as you move through the verses. Standalone title cards keep their larger type. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the [song review queue](dist/READABILITY.md).
 
-Anyone who can reach the LAN port can view the current slide. The full library, notes and controls are available only on the server computer. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
+Anyone who can reach the LAN port can view the current slide. Presenter access is local unless you enable phone pairing. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
 
 The browser downloads the WebAssembly module, scripts and fonts from the presenter computer. No internet connection is needed during Mass. The first load transfers about 11 MB for the compressed WebAssembly module. Open the display before the service. [Rune’s experimental web target](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/WEB.md) can use WebGPU on localhost or trusted HTTPS. Expect CPU rendering on an ordinary HTTP network address. Check responsiveness on the actual projector computer.
 
 The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. [Allo Variable](https://allo.joshpuckett.me/), Source Serif 4, Bitter, Lexend Deca and Inter ship with the browser build for consistent text layout. Desktop Misa bundles the same text faces and runs independently of the web session.
+
+## Present from a phone
+
+On a trusted Wi-Fi network, build Misa and run `bun run start -- --remote-presenter`. With `"remote_presenter": true` in your config, run `bun run start`. On the phone, scan the QR code next to the **Phone presenter** link for that network, or open the link directly. On the server computer, open [the audience display](http://127.0.0.1:5173/display). Tap **Start** on the phone to begin, then use the slide controls there.
+
+By default, the server listens only on `127.0.0.1`. Set `"lan": true` in [the config](#use-a-separate-slide-library) to listen on all IPv4 interfaces (`0.0.0.0`) and allow network audience displays. Set `"remote_presenter": true` to enable phone pairing on each launch. That setting also enables LAN listening. The pairing link grants access to the controls and presenter notes until the server restarts. Keep it private. LAN mode uses unencrypted HTTP, so use it only on a network you trust.
 
 ## Use a separate slide library
 
@@ -84,7 +90,9 @@ Misa works with any slide library that follows [FORMAT.md](FORMAT.md). To use yo
   // Optional. Misa also checks artwork/ and themes/service/ inside the library.
   "artwork": "/path/to/your-library/themes/service",
   // Optional. Sets the desktop app's starting theme.
-  "desktop_theme": "ink"
+  "desktop_theme": "ink",
+  "lan": false,
+  "remote_presenter": false
 }
 ```
 

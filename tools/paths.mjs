@@ -6,7 +6,7 @@ import { parse, printParseErrorCode } from 'jsonc-parser'
 export const ENGINE_ROOT = fileURLToPath(new URL('..', import.meta.url))
 export const ARTWORK_FILES = ['church.jpg', 'chapel.jpg', 'products.jpg', 'poster.jpg']
 
-function readConfig() {
+export function readConfig() {
   const { XDG_CONFIG_HOME, APPDATA, HOME } = process.env
   const base = [XDG_CONFIG_HOME, APPDATA].find(path => path && isAbsolute(path))
     ?? (HOME && resolve(HOME, '.config'))
@@ -33,16 +33,22 @@ function readConfig() {
     if (config[key] != null && (typeof config[key] !== 'string' || !config[key].trim()))
       throw Error(`${file}: "${key}" must be a non-empty string`)
   }
+  for (const key of ['lan', 'remote_presenter']) {
+    if (Object.hasOwn(config, key) && typeof config[key] !== 'boolean')
+      throw Error(`${file}: "${key}" must be true or false`)
+  }
   return {
     data: config.data && resolve(dir, config.data),
     out: config.out && resolve(dir, config.out),
     artwork: config.artwork && resolve(dir, config.artwork),
+    lan: config.lan,
+    remote_presenter: config.remote_presenter,
   }
 }
 
-export function resolveDataPaths(options = {}) {
+export function resolveDataPaths(options = {}, userConfig) {
   const dataOverride = options.data ?? process.env.MISA_DATA
-  const config = dataOverride === undefined ? readConfig() : {}
+  const config = dataOverride === undefined ? (userConfig ?? readConfig()) : {}
   const rawData = dataOverride ?? config.data
   const defaultData = existsSync(resolve(ENGINE_ROOT, 'presentations'))
     ? ENGINE_ROOT

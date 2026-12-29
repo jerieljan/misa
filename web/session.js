@@ -10,7 +10,7 @@ let queued
 
 async function library() {
   const response = await fetch('/api/library')
-  if (response.status === 403) throw Error('Open the presenter on the server computer. Use /display on the projector.')
+  if (response.status === 403) throw Error('Open the presenter on the server computer or use its phone pairing link. Use /display on the projector.')
   if (!response.ok) throw Error('Cannot load the presentation library.')
   return { data: await response.text(), revision: Number(response.headers.get('X-Misa-Revision')) }
 }
@@ -102,6 +102,14 @@ async function start() {
   const artworkPromise = loadArtwork()
   if (!display) {
     notice.textContent = 'Opening Misa…'
+    const pairingKey = new URLSearchParams(location.hash.slice(1)).get('pair')
+    if (pairingKey) {
+      history.replaceState(null, '', location.pathname + location.search)
+      const response = await fetch('/api/pair', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + pairingKey },
+      })
+      if (!response.ok) throw Error('Pairing failed. Use the phone presenter link from the current server.')
+    }
     const initial = await library()
     catalog = initial.data
     revision = initial.revision

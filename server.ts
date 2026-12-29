@@ -1,19 +1,22 @@
 import { createServer, type ServerResponse } from 'node:http'
 import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync, watch } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { Effect } from 'effect'
+import qrcode from 'qrcode-generator'
 import sirv from 'sirv'
 import { loadDecks } from './tools/catalog.mjs'
-import { ARTWORK_FILES, ENGINE_ROOT, resolveDataPaths } from './tools/paths.mjs'
+import { ARTWORK_FILES, ENGINE_ROOT, readConfig, resolveDataPaths } from './tools/paths.mjs'
 
 const { values: cli } = parseArgs({
   options: {
     dev: { type: 'boolean', default: false },
     lan: { type: 'boolean', default: false },
+    'remote-presenter': { type: 'boolean', default: false },
     react: { type: 'boolean', default: false },
     data: { type: 'string' },
     out: { type: 'string' },
@@ -22,10 +25,14 @@ const { values: cli } = parseArgs({
 })
 
 const dev = cli.dev
-const lan = !dev && cli.lan
 const react = cli.react
+const config = readConfig()
+const remotePresenter = !dev && !react && (cli['remote-presenter'] || config.remote_presenter === true)
+const lan = !dev && (cli.lan || config.lan === true || remotePresenter)
+const pairingKey = remotePresenter ? randomBytes(24).toString('base64url') : undefined
+const presenterCookie = pairingKey && `misa_presenter=${pairingKey}`
 const port = Number(process.env.PORT || 5173)
-const paths = resolveDataPaths({ data: cli.data, out: cli.out, artwork: cli.artwork })
+const paths = resolveDataPaths({ data: cli.data, out: cli.out, artwork: cli.artwork }, config)
 const clients = new Map<ServerResponse, boolean>()
 let frame = 'null'
 let catalog = ''
@@ -128,7 +135,18 @@ server.on('request', async (req, res) => {
   const local =
     req.socket.remoteAddress === '127.0.0.1' &&
     ['127.0.0.1', 'localhost'].includes(req.headers.host?.split(':')[0] || '')
-  if (!display && !local) return res.writeHead(403).end()
+  const sameOrigin = req.headers.origin === 'http://' + req.headers.host
+  if (path === '/api/pair') {
+    if (!pairingKey || req.method !== 'POST' || !sameOrigin ||
+        req.headers.authorization !== `Bearer ${pairingKey}`)
+      return res.writeHead(403).end()
+    return res.writeHead(204, {
+      'Set-Cookie': `${presenterCookie}; HttpOnly; SameSite=Strict; Path=/api/`,
+    }).end()
+  }
+  const paired = presenterCookie && req.headers.cookie?.split(';').some(cookie =>
+    cookie.trim() === presenterCookie)
+  if (!display && !local && !paired) return res.writeHead(403).end()
   if (path === '/api/library')
     return res.writeHead(200, { 'Content-Type': 'application/json', 'X-Misa-Revision': revision }).end(catalog)
   if (display || path === '/api/presenter') {
@@ -145,7 +163,7 @@ server.on('request', async (req, res) => {
   if (
     path !== '/api/frame' ||
     req.method !== 'PUT' ||
-    req.headers.origin !== 'http://' + req.headers.host ||
+    !sameOrigin ||
     req.headers['content-type'] !== 'application/json'
   )
     return res.writeHead(403).end()
@@ -171,11 +189,26 @@ server.on('request', async (req, res) => {
   }
 })
 server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
+  const address = server.address()
+  if (!address || typeof address === 'string') return
+  const { port } = address
   console.log(`Library    ${paths.presentationsDir}`)
   console.log(`Presenter  http://127.0.0.1:${port}/`)
   if (lan)
     for (const item of Object.values(networkInterfaces()).flat()) {
-      if (item?.family === 'IPv4' && !item.internal)
+      if (item?.family === 'IPv4' && !item.internal) {
         console.log(`Display  http://${item.address}:${port}/display`)
+        if (pairingKey) {
+          const url = `http://${item.address}:${port}/#pair=${pairingKey}`
+          console.log(`Phone presenter  ${url}`)
+          if (process.stdout.isTTY) {
+            const qr = qrcode(0, 'M')
+            qr.addData(url)
+            qr.make()
+            // White blocks on black keep the code readable in either terminal theme.
+            console.log(`\x1b[97;40m${qr.createASCII(1, 4)}\x1b[0m`)
+          }
+        }
+      }
     }
 })
