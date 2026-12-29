@@ -8,16 +8,46 @@ use rune::{
     Color, Cx, El, HasPopup, Icon, PopupItem, PopupMenu, PopupMenuStyle, ScrollSpec, SurfaceFit,
     TextStyle, Tx, col, el, icon, row, text, tok::motion,
 };
-const INK: u32 = 0x10151d;
-const PANEL: u32 = 0x19212d;
-const RAISED: u32 = 0x293749;
-const WHITE: u32 = 0xf7f6f2;
-const MUTED: u32 = 0xa9b9cd;
-const GOLD: u32 = 0xffd497;
+const INK: u32 = 0x101c20;
+const PANEL: u32 = 0x192c30;
+const RAISED: u32 = 0x294145;
+const WHITE: u32 = 0xfff9e9;
+const MUTED: u32 = 0xb3c8c6;
+const GOLD: u32 = 0xffcd66;
+const HOVER: u32 = 0x365458;
+const EDGE: u32 = 0x506e71;
 const LIVE: u32 = 0xff897f;
 fn c(v: u32) -> Color {
     Color::srgb(v)
 }
+fn panel(surface: El) -> El {
+    surface
+        .fill(c(PANEL))
+        .shadow(2., 4., Color::BLACK.alpha(0.35))
+        .shadow(8., 18., Color::BLACK.alpha(0.24))
+}
+
+fn brand(size: f32) -> El {
+    const MISSAL: Icon = Icon {
+        name: "open-missal",
+        view: 64.,
+        body: include_str!("../../web/favicon.svg"),
+    };
+    row()
+        .items_center()
+        .gap(6.)
+        .child(icon(&MISSAL, size))
+        .child(
+            text("Misa")
+                .font(
+                    TextStyle::new(size * 0.9, 600.)
+                        .family(rune::tok::Family::Named("Source Serif 4"))
+                        .optical_size(48.),
+                )
+                .color(c(WHITE)),
+        )
+}
+
 fn label(t: impl Into<String>, size: f32, color: u32) -> El {
     text(t.into())
         .font(TextStyle::new(size, 500.))
@@ -33,6 +63,18 @@ fn control(id: &str, name: &str) -> El {
     control_frame(id, name).child(label(name, 14., WHITE).truncate())
 }
 fn control_frame(id: &str, name: &str) -> El {
+    action_frame(id, name)
+        .shadow(1., 2., Color::BLACK.alpha(0.42))
+        .shadow(4., 7., Color::BLACK.alpha(0.24))
+        .box_shadow(rune::Shadow {
+            inset: true,
+            y: 1.,
+            color: Color::WHITE.alpha(0.14),
+            ..Default::default()
+        })
+}
+
+fn action_frame(id: &str, name: &str) -> El {
     row()
         .key(id.to_owned())
         .role("button")
@@ -43,8 +85,8 @@ fn control_frame(id: &str, name: &str) -> El {
         .px(12.)
         .radius(7.)
         .fill(c(RAISED))
-        .hover(c(0x40526b))
-        .press(c(0x536883))
+        .hover(c(HOVER))
+        .press(c(EDGE))
         .motion(motion::SNAPPY)
 }
 fn space() -> El {
@@ -63,6 +105,9 @@ fn menu_style() -> PopupMenuStyle {
     PopupMenuStyle::new()
         .background(c(PANEL))
         .text(c(WHITE))
+        .muted(c(MUTED))
+        .separator(c(EDGE))
+        .item_corner_radius(0.)
         .highlight(c(RAISED))
         .font_family("Inter, sans-serif")
         .font_size(14.)
@@ -134,11 +179,19 @@ fn slide(s: &State, f: Frame, w: f32, slot: &str) -> El {
 
 struct Move<'a> {
     other: &'a [Line],
+    other_layer: Option<&'a Layer<'a>>,
     other_area: TextArea,
     other_theme: Theme,
     amount: f32,
     drift: Option<f32>,
     other_size: Option<f32>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MatchedRole {
+    All,
+    OutgoingOnly,
+    IncomingFull,
 }
 
 fn line_left(line: &Line, theme: Theme, area: TextArea, size: f32) -> f32 {
@@ -148,24 +201,43 @@ fn line_left(line: &Line, theme: Theme, area: TextArea, size: f32) -> f32 {
     })
 }
 
-fn draw_slide(
-    s: &State,
-    layer: &Layer,
-    lines: &[Line],
-    w: f32,
-    slot: &str,
-    movement: Option<Move<'_>>,
-) -> El {
+fn same_background(a: &Layer, b: &Layer) -> bool {
+    if a.frame.theme != b.frame.theme {
+        return false;
+    }
+    let a_authored = super::service::active(a.page, a.frame.theme);
+    let b_authored = super::service::active(b.page, b.frame.theme);
+    if !a_authored && !b_authored {
+        return true;
+    }
+    a_authored && b_authored && a.page.design == b.page.design && a.page.accent == b.page.accent
+}
+
+fn line_color(layer: &Layer, line: &Line) -> Color {
+    let t = layer.frame.theme;
+    let authored = super::service::active(layer.page, t);
+    if authored && t == Theme::Ink && layer.page.design == "products" {
+        c(if line.minor {
+            0xb91c1c
+        } else if line.y < 370. {
+            0x174eaa
+        } else {
+            0x151515
+        })
+    } else if authored {
+        Color::WHITE
+    } else {
+        c(t.text_color(line.heading, line.minor, layer.page.chorus))
+    }
+}
+
+fn slide_background(s: &State, layer: &Layer, w: f32, slot: &str) -> El {
     let t = layer.frame.theme;
     let scale = w / 1600.;
     let h = 900. * scale;
     let root = col().size(w, h).clip_soft(0.);
     let illustrated = |root: El, paint: fn() -> rune::Pixels| {
         let background = s.backgrounds[t as usize].get_or_init(paint);
-        if s.mobile_cpu {
-            // Isolate illustration and text together under the feathered clip.
-            return root.pixels_fit(background, SurfaceFit::Fill);
-        }
         root.child(
             el().key(format!("{slot}-background"))
                 .absolute(0., 0.)
@@ -173,8 +245,7 @@ fn draw_slide(
                 .pixels_fit(background, SurfaceFit::Fill),
         )
     };
-    let authored = super::service::active(layer.page, t);
-    let mut screen = if authored {
+    if super::service::active(layer.page, t) {
         super::service::background(s, root, layer.page, t, scale, slot)
     } else {
         match t {
@@ -199,12 +270,28 @@ fn draw_slide(
             Theme::Parol => illustrated(root, super::parol::background),
             Theme::Spring => illustrated(root, super::spring::background),
         }
-    };
+    }
+}
+
+fn draw_lines(
+    mut screen: El,
+    layer: &Layer,
+    lines: &[Line],
+    w: f32,
+    slot: &str,
+    movement: Option<Move<'_>>,
+    alpha: f32,
+    matched_role: MatchedRole,
+) -> El {
+    let t = layer.frame.theme;
+    let scale = w / 1600.;
     let area = layer.area();
     for (i, line) in lines.iter().enumerate() {
         let mut y = line.y;
         let mut size = line.size;
         let mut offset = 0.;
+        let mut line_alpha = alpha;
+        let base_color = line_color(layer, line);
         if let Some(motion) = &movement {
             // Pair repeated lines in reading order, including a song title moving
             // from its title card to the bottom of the first verse.
@@ -226,12 +313,27 @@ fn draw_slide(
             if let Some(target) = matched {
                 // Only Magic Move carries a title between its card and a slide heading.
                 let scale_body = !line.heading && !target.heading && target.size != line.size;
+                let from = line_left(line, t, area, line.size);
+                let to = line_left(target, motion.other_theme, motion.other_area, target.size);
                 if motion.drift.is_some() || scale_body {
                     y += (target.y - y) * motion.amount;
                     size += (target.size - size) * motion.amount;
-                    let from = line_left(line, t, area, line.size);
-                    let to = line_left(target, motion.other_theme, motion.other_area, target.size);
                     offset = from + (to - from) * motion.amount - line_left(line, t, area, size);
+                }
+                if matched_role != MatchedRole::All
+                    && let Some(other_layer) = motion.other_layer
+                    && line_color(other_layer, target) == base_color
+                {
+                    let same_track = motion.drift.is_some()
+                        || scale_body
+                        || (line.y == target.y && line.size == target.size && from == to);
+                    if same_track {
+                        match matched_role {
+                            MatchedRole::OutgoingOnly => continue,
+                            MatchedRole::IncomingFull => line_alpha = 1.,
+                            MatchedRole::All => {}
+                        }
+                    }
                 }
             } else {
                 // A new wrap can leave no matching lines. Grow the larger layout
@@ -250,18 +352,13 @@ fn draw_slide(
                 y += motion.drift.unwrap_or(0.) * motion.amount;
             }
         }
-        let color = if authored && t == Theme::Ink && layer.page.design == "products" {
-            c(if line.minor {
-                0xb91c1c
-            } else if line.y < 370. {
-                0x174eaa
-            } else {
-                0x151515
-            })
-        } else if authored {
-            Color::WHITE
+        if line_alpha <= 0. {
+            continue;
+        }
+        let color = if line_alpha < 1. {
+            base_color.alpha(line_alpha)
         } else {
-            c(t.text_color(line.heading, line.minor, layer.page.chorus))
+            base_color
         };
         let mut band = row()
             .key(format!("{slot}-line-{i}"))
@@ -289,6 +386,27 @@ fn draw_slide(
         );
     }
     screen
+}
+
+fn draw_slide(
+    s: &State,
+    layer: &Layer,
+    lines: &[Line],
+    w: f32,
+    slot: &str,
+    movement: Option<Move<'_>>,
+) -> El {
+    let screen = slide_background(s, layer, w, slot);
+    draw_lines(
+        screen,
+        layer,
+        lines,
+        w,
+        slot,
+        movement,
+        1.,
+        MatchedRole::All,
+    )
 }
 fn preview(s: &State, cx: &Cx<State>, width: f32) -> El {
     projection(
@@ -435,6 +553,98 @@ fn projection(
         return Some(surface().child(draw_slide(s, b, &lines, width, slot, None)));
     }
 
+    let previous = format!("{slot}-previous");
+    if cx.renderer_kind().is_cpu()
+        && let Some((a, b)) = pair
+        && same_background(a, b)
+    {
+        // Keep the shared background static on CPU so transitions only animate text
+        // instead of resampling and compositing full-screen artwork twice per frame.
+        let height = width * 9. / 16.;
+        let base = slide_background(s, b, width, slot);
+        let text_layer = |current: &Layer,
+                          other: &Layer,
+                          key: &str,
+                          amount: f32,
+                          drift: f32,
+                          alpha: f32,
+                          role: MatchedRole| {
+            let movement = if old.effect != Transition::MagicMove
+                && !same_slide
+                && (current.page.card || other.page.card)
+            {
+                None
+            } else {
+                Some(Move {
+                    other: other.lines(),
+                    other_layer: Some(other),
+                    other_size: same_slide.then(|| other.layout().size),
+                    other_area: other.area(),
+                    other_theme: other.frame.theme,
+                    amount,
+                    drift: (old.effect == Transition::MagicMove).then_some(drift),
+                })
+            };
+            draw_lines(
+                col().size(width, height),
+                current,
+                current.lines(),
+                width,
+                key,
+                movement,
+                alpha,
+                role,
+            )
+        };
+        if old.effect == Transition::Wipe {
+            let feather = height * 0.30;
+            let edge = progress * (height + feather);
+            let box_h = height + feather;
+            let out_lines = text_layer(a, b, &previous, eased, -48., 1., MatchedRole::All);
+            let in_lines = text_layer(b, a, slot, 1. - eased, 48., 1., MatchedRole::All);
+            let outgoing = col()
+                .key(format!("{slot}-outgoing"))
+                .size(width, box_h)
+                .clip_fade_linear(0., feather, 0., 0.)
+                .child(out_lines.absolute(0., feather - edge));
+            let incoming = col()
+                .key(format!("{slot}-incoming"))
+                .size(width, box_h)
+                .clip_fade_linear(0., 0., 0., feather)
+                .child(in_lines.absolute(0., box_h - edge));
+            return Some(
+                surface().child(
+                    base.child(outgoing.absolute(0., edge - feather))
+                        .child(incoming.absolute(0., edge - box_h)),
+                ),
+            );
+        }
+        let outgoing = text_layer(
+            a,
+            b,
+            &previous,
+            eased,
+            -48.,
+            1. - eased,
+            MatchedRole::OutgoingOnly,
+        );
+        let incoming = text_layer(
+            b,
+            a,
+            slot,
+            1. - eased,
+            48.,
+            eased,
+            MatchedRole::IncomingFull,
+        );
+        return Some(
+            surface().child(
+                base.child(outgoing.key(format!("{slot}-outgoing")).absolute(0., 0.))
+                    .child(incoming.key(format!("{slot}-incoming")).absolute(0., 0.)),
+            ),
+        );
+    }
+
     let layer = |current: Option<&Layer>, other: Option<&Layer>, key: &str, amount, drift| {
         let Some(current) = current else {
             return el().size(width, width * 9. / 16.).fill(Color::BLACK);
@@ -448,6 +658,7 @@ fn projection(
         }
         let movement = Move {
             other: other.map_or(&[][..], Layer::lines),
+            other_layer: other,
             other_size: other.filter(|_| same_slide).map(|l| l.layout().size),
             other_area: other.unwrap_or(current).area(),
             other_theme: other.unwrap_or(current).frame.theme,
@@ -456,19 +667,20 @@ fn projection(
         };
         draw_slide(s, current, current.lines(), width, key, Some(movement))
     };
-    let previous = format!("{slot}-previous");
     let outgoing = layer(from.as_ref(), to.as_ref(), &previous, eased, -48.);
     let incoming = layer(to.as_ref(), from.as_ref(), slot, 1. - eased, 48.);
-    let incoming = if old.effect == Transition::Wipe && s.mobile_cpu {
+    let incoming = if old.effect == Transition::Wipe && cx.renderer_kind().is_cpu() {
         // The CPU renderer supports a feathered clip but skips layer masks.
         // Move the clip edge while keeping the slide at its full size.
         let height = width * 9. / 16.;
         let feather = height * 0.30;
         let edge = progress * (height + feather);
+        // Composite the illustration and text together before fading the edge.
+        let slide = col().size(width, height).fill(Color::BLACK).child(incoming);
         col()
             .size(width, edge)
             .clip_fade_linear(0., 0., 0., feather)
-            .child(incoming.absolute(0., 0.))
+            .child(slide.absolute(0., 0.))
     } else if old.effect == Transition::Wipe {
         // Sweep a soft edge entirely past both ends of the slide.
         let feather = 0.30;
@@ -656,12 +868,11 @@ fn library(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             .items_center()
             .gap(8.);
     }
-    let panel = col()
+    let panel = panel(col())
         .min_h(0.)
         .min_w(0.)
         .gap(6.)
         .padding(if w < 460. { 10. } else { 20. })
-        .fill(c(PANEL))
         .child(
             rune::text_input(&s.input, TextStyle::new(21., 500.))
                 .key("query")
@@ -705,7 +916,6 @@ fn library(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
                 } else {
                     deck.title.clone()
                 })
-                .radius(6.)
                 .px(14.)
                 .h(58.)
                 .items_center()
@@ -827,12 +1037,11 @@ fn library_slide_text(s: &State, deck: usize, page: usize) -> El {
     if heading.is_empty() && p.body.is_empty() && p.footer.is_empty() {
         content = content.child(label("This slide has no text.", 15., MUTED));
     }
-    col()
+    panel(col())
         .min_h(0.)
         .min_w(0.)
         .padding(16.)
         .gap(10.)
-        .fill(c(PANEL))
         .child(label(format!("Slide {} text", p.number), 15., GOLD))
         .child(content)
 }
@@ -883,7 +1092,7 @@ fn presentation_title(s: &State, size: f32) -> El {
         } else {
             "Choose a version"
         };
-        control_frame("version", action)
+        action_frame("version", action)
             .has_popup(HasPopup::Menu)
             .help(action)
             .press_on_return()
@@ -1009,7 +1218,7 @@ fn audience_preview(s: &State, cx: &Cx<State>, width: f32) -> El {
         .px(12.)
         .radius(15.)
         .fill(c(RAISED))
-        .border(1., c(0x536883))
+        .border(1., c(EDGE))
         .child(icon(&DISPLAY_ICON, 16.).color(c(WHITE)))
         .child(label("Open display", 13., WHITE));
     display_target().size(width, height).child(output).child(
@@ -1056,7 +1265,7 @@ fn playback_controls(s: &State) -> El {
     let following = s.playback == Playback::Following;
     let follow = icon_control("follow", "Follow", &FOLLOW_ICON)
         .fill(c(if following { 0x624084 } else { RAISED }))
-        .hover(c(if following { 0x79519e } else { 0x40526b }))
+        .hover(c(if following { 0x79519e } else { HOVER }))
         .help(if following {
             "Return to Live"
         } else {
@@ -1066,7 +1275,7 @@ fn playback_controls(s: &State) -> El {
     let frozen = s.playback == Playback::Preview;
     let freeze = icon_control("freeze", "Freeze", &FREEZE_ICON)
         .fill(c(if frozen { 0x355ac4 } else { RAISED }))
-        .hover(c(if frozen { 0x4169d0 } else { 0x40526b }))
+        .hover(c(if frozen { 0x4169d0 } else { HOVER }))
         .help(if frozen { "Return to Live" } else { "Freeze" })
         .on_press(|s: &mut State, tx: &mut Tx| {
             if s.playback == Playback::Preview {
@@ -1213,7 +1422,7 @@ fn settings(s: &State, w: f32, h: f32) -> El {
     let percent = |n: usize| format!("{}%", n as f32 / 10.);
     let mut kit = Kit::neutral(true);
     kit.c.bg_accent = c(GOLD);
-    kit.c.layer_03 = c(0x627690);
+    kit.c.layer_03 = c(0x6c898b);
     let slider = RangeSlider::new("text-size", p.minimum as f32, p.size as f32)
         .range(50.0..=180.0)
         .step(5.)
@@ -1247,8 +1456,9 @@ fn settings(s: &State, w: f32, h: f32) -> El {
         .padding(16.)
         .gap(10.)
         .radius(12.)
+        .shadow(8., 26., Color::BLACK.alpha(0.62))
         .fill(c(PANEL))
-        .border(1., c(0x536883))
+        .border(1., c(EDGE))
         .child(row().child(preset))
         .child(
             row()
@@ -1347,14 +1557,14 @@ fn outline(s: &State, mut timeline: El) -> El {
     let f = s.selected;
     let deck = s.deck();
     if deck.collection() {
-        timeline = timeline.child(control("find-section", "Find section  ·  S").on_press(
-            |s: &mut State, tx: &mut Tx| {
+        let mut actions = col().px(12.).py(8.).gap(8.).child(
+            control("find-section", "Find section  ·  S").on_press(|s: &mut State, tx: &mut Tx| {
                 s.find_section();
                 tx.focus_when_shown("query", false)
-            },
-        ));
+            }),
+        );
         if deck.pages.iter().any(|p| p.hidden) {
-            timeline = timeline.child(button(
+            actions = actions.child(button(
                 "alternatives",
                 if s.show_hidden {
                     "Hide skipped"
@@ -1364,6 +1574,7 @@ fn outline(s: &State, mut timeline: El) -> El {
                 |s| s.show_hidden = !s.show_hidden,
             ));
         }
+        timeline = timeline.child(actions);
     }
     let cues = deck.timeline(s.show_hidden);
     let mut previous = "";
@@ -1380,7 +1591,10 @@ fn outline(s: &State, mut timeline: El) -> El {
                 previous = group;
                 let caption = format!("{}  {group}", if closed { "▸" } else { "▾" });
                 timeline = timeline.child(
-                    control_frame(&format!("group-{i}"), &caption)
+                    action_frame(&format!("group-{i}"), &caption)
+                        .fill(c(PANEL))
+                        .justify_start()
+                        .px(8.)
                         .child(
                             label(
                                 caption,
@@ -1430,7 +1644,6 @@ fn outline(s: &State, mut timeline: El) -> El {
                 .px(8.)
                 .items_center()
                 .gap(9.)
-                .radius(6.)
                 .fill(c(if selected { RAISED } else { PANEL }))
                 .hover(c(RAISED))
                 .motion(motion::SNAPPY)
@@ -1476,22 +1689,22 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
     let browsing = s.search.is_some();
     let left = (w * 0.18).clamp(182., 310.);
     let right = (w * 0.23).clamp(226., 430.);
-    let mid = (w - left - right - 64.).max(1.);
+    let pane_gap = 22.;
+    let mid = (w - left - right - 2. * pane_gap - 20.).max(1.);
     let sw = mid.min((h - 336.) * 16. / 9.).max(1.);
-    let mut bar = row().h(66.).px(20.).items_center().gap(12.).fill(c(PANEL));
+    let mut bar = panel(row().h(66.).px(20.).items_center().gap(12.));
     if browsing {
         bar = bar
             .child(library_back())
             .child(label("Library", 21., GOLD))
             .child(space());
     } else {
-        let preview_left = left + 22. + (mid - sw) / 2.;
         let brand = row()
-            .w(preview_left - 20. - 12.)
+            .w(left + pane_gap - 20. - 12.)
             .items_center()
             .gap(12.)
             .child(library_button())
-            .child(label("✦  Misa", 21., GOLD));
+            .child(brand(30.));
         bar = bar.child(brand).child(presentation_title(s, 20.));
     }
     let root = col()
@@ -1502,25 +1715,25 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
     if browsing {
         return root.child(library(s, cx, w, h - 66.));
     }
-    let mut timeline = col()
+    let mut timeline = panel(col())
         .key("timeline")
         .w(left)
         .h_full()
-        .gap(4.)
-        .padding(12.)
-        .fill(c(PANEL))
+        .py(12.)
         .scroll(ScrollSpec::default())
         .child(
-            label(
-                if deck.kind == "service" {
-                    "Order of service"
-                } else {
-                    "Sections"
-                },
-                16.,
-                WHITE,
-            )
-            .h(33.),
+            row().px(12.).child(
+                label(
+                    if deck.kind == "service" {
+                        "Order of service"
+                    } else {
+                        "Sections"
+                    },
+                    16.,
+                    WHITE,
+                )
+                .h(26.),
+            ),
         );
     timeline = outline(s, timeline);
     let mut center = col().w(mid).h_full().gap(12.).py(18.).child(
@@ -1668,7 +1881,7 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
         row()
             .grow(1.)
             .min_h(0.)
-            .gap(22.)
+            .gap(pane_gap)
             .child(timeline)
             .child(center)
             .child(rail),
@@ -1690,7 +1903,7 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
     } else {
         header
             .child(library_button())
-            .child(label("✦ Misa", 17., GOLD))
+            .child(brand(21.))
             .child(presentation_title(s, 16.))
     };
     let separate_pickers = w < 530.;
@@ -1722,22 +1935,24 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
     }
     let reserved = if single_row { 252. } else { 296. };
     let width = (w - 20.).min((h - reserved).max(64.) * 16. / 9.).max(1.);
-    let mut cues = col()
+    let mut cues = panel(col())
+        .radius(8.)
         .min_h(0.)
         .grow(1.)
-        .gap(6.)
+        .py(6.)
         .scroll(ScrollSpec::default());
 
+    let mut notes = col().px(12.).gap(5.);
     if p.media {
-        cues = cues.child(label("Original media omitted", 13., GOLD));
+        notes = notes.child(label("Original media omitted", 13., GOLD));
     }
     if let Some(warning) = pages(p, f.theme, f.profile)[f.part].warning(p, f.profile) {
-        cues = cues.child(label(warning, 13., GOLD).wrap());
+        notes = notes.child(label(warning, 13., GOLD).wrap());
     }
     if !p.notes.is_empty() {
-        cues = cues.child(label(&p.notes, 14., MUTED).wrap())
+        notes = notes.child(label(&p.notes, 14., MUTED).wrap())
     }
-    cues = outline(s, cues);
+    cues = outline(s, cues.child(notes));
     let caption = s
         .live
         .map(|live| {

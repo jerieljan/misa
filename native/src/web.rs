@@ -6,8 +6,6 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 extern "C" {
-    #[wasm_bindgen(js_namespace = misa, js_name = mobileCpu)]
-    pub fn mobile_cpu() -> bool;
     #[wasm_bindgen(js_namespace = misa)]
     fn display() -> bool;
     #[wasm_bindgen(js_namespace = misa)]

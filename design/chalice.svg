@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Misa">
+  <rect width="64" height="64" rx="15" fill="#872a2a"/>
+  <circle cx="32" cy="19" r="13" fill="#ffda80"/>
+  <path fill="#872a2a" d="M30 11h4v5h5v4h-5v7h-4v-7h-5v-4h5z"/>
+  <path fill="#fff6e4" d="M10 29q22 14 44 0-3 15-19 18v4l10 4v2H19v-2l10-4v-4Q13 44 10 29"/>
+</svg>

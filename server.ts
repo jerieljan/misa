@@ -194,10 +194,11 @@ server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
   const { port } = address
   console.log(`Library    ${paths.presentationsDir}`)
   console.log(`Presenter  http://127.0.0.1:${port}/`)
+  console.log(`Display    http://127.0.0.1:${port}/display`)
   if (lan)
     for (const item of Object.values(networkInterfaces()).flat()) {
       if (item?.family === 'IPv4' && !item.internal) {
-        console.log(`Display  http://${item.address}:${port}/display`)
+        console.log(`LAN display  http://${item.address}:${port}/display`)
         if (pairingKey) {
           const url = `http://${item.address}:${port}/#pair=${pairingKey}`
           console.log(`Phone presenter  ${url}`)

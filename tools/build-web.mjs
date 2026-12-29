@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const cwd = fileURLToPath(new URL('../native/', import.meta.url))
-const run = (cmd, args) => execFileSync(cmd, args, { cwd, stdio: 'inherit' })
+const run = (cmd, args, env) => execFileSync(cmd, args, { cwd, stdio: 'inherit', env })
 const lock = readFileSync(new URL('../native/Cargo.lock', import.meta.url), 'utf8')
 const version = lock.match(/name = "wasm-bindgen"\nversion = "([^"]+)"/)[1]
 try {
@@ -14,7 +14,11 @@ try {
 } catch {
   throw Error('Run cargo install wasm-bindgen-cli --locked --version ' + version + ' from native/')
 }
-run('cargo', ['build', '--release', '--locked', '--target', 'wasm32-unknown-unknown'])
+const rustflags = [process.env.RUSTFLAGS, '-C target-feature=+simd128'].filter(Boolean).join(' ')
+run('cargo', ['build', '--release', '--locked', '--target', 'wasm32-unknown-unknown'], {
+  ...process.env,
+  RUSTFLAGS: rustflags,
+})
 const out = new URL('../dist/web/', import.meta.url)
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
@@ -34,7 +38,7 @@ for (const [read, replacement] of [
   if (glue.split(read).length !== 2) throw Error(`Check Rune's generated binding for ${read}`)
   glue = glue.replace(read, replacement)
 }
-writeFileSync(new URL('misa-mobile.js', out), glue)
+writeFileSync(new URL('misa-cpu.js', out), glue)
 
 // Use the complete Inter faces that match Rune's embedded first-frame subsets.
 const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked',
@@ -47,6 +51,6 @@ const fonts = ['SourceSerif4.ttf', 'AlloVariable.ttf', 'Bitter.ttf', 'LexendDeca
 for (const file of [...fonts, 'Allo-OFL.txt', 'SourceSerif4-OFL.txt', 'Bitter-OFL.txt', 'LexendDeca-OFL.txt', 'Inter-LICENSE.txt']) {
   cpSync(new URL('../themes/' + file, import.meta.url), new URL(file, out))
 }
-for (const name of ['misa_bg.wasm', 'misa.js', 'misa-mobile.js', ...fonts]) {
+for (const name of ['misa_bg.wasm', 'misa.js', 'misa-cpu.js', ...fonts]) {
   writeFileSync(new URL(name + '.gz', out), gzipSync(readFileSync(new URL(name, out))))
 }

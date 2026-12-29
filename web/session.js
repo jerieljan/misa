@@ -98,10 +98,9 @@ async function loadArtwork() {
   return art
 }
 
-// High-density phones spend most of a software frame rasterizing pixels.
-// Keep CSS coordinates and use the native resolution on WebGPU devices.
-async function usesMobileCpu() {
-  if (!matchMedia('(pointer: coarse)').matches) return false
+// Software rendering spends most of each frame rasterizing pixels on one CPU thread.
+// Keep native resolution whenever WebGPU is available, and bound pixel count on CPU fallback.
+async function usesCpu() {
   try {
     return !(await navigator.gpu?.requestAdapter())
   } catch {
@@ -109,8 +108,16 @@ async function usesMobileCpu() {
   }
 }
 
+const maxCpuPixels = 1920 * 1080
+function cpuScale() {
+  const dpr = window.devicePixelRatio || 1
+  const area = Math.max(1, window.innerWidth * window.innerHeight)
+  const areaLimit = Math.floor(Math.sqrt(maxCpuPixels / area) * 4) / 4
+  return Math.min(dpr, 1.5, Math.max(1, areaLimit))
+}
+
 async function start() {
-  const mobileCpuPromise = usesMobileCpu()
+  const cpuPromise = usesCpu()
   const artworkPromise = loadArtwork()
   if (!display) {
     notice.textContent = 'Opening Misa…'
@@ -126,14 +133,12 @@ async function start() {
     catalog = initial.data
     revision = initial.revision
   }
-  const [art, mobileCpu] = await Promise.all([artworkPromise, mobileCpuPromise])
-  const limit = 1.5
+  const [art, cpu] = await Promise.all([artworkPromise, cpuPromise])
   window.misa = {
-    mobileCpu: () => mobileCpu,
     display: () => display,
-    pixelRatio: () => Math.min(window.devicePixelRatio, limit),
+    pixelRatio: cpuScale,
     // An empty box list makes Rune measure contentRect using the same scale.
-    pixelBoxes: entry => window.devicePixelRatio > limit ? [] : entry.devicePixelContentBoxSize,
+    pixelBoxes: entry => (window.devicePixelRatio || 1) > cpuScale() ? [] : entry.devicePixelContentBoxSize,
     readability: () => {
       try { return display ? '' : localStorage.getItem('misa.readability') || '' }
       catch { return '' }
@@ -147,7 +152,7 @@ async function start() {
     send,
     openDisplay: () => window.open('/display', 'misa-display'),
   }
-  const runtime = await import(mobileCpu ? '/misa-mobile.js' : '/misa.js')
+  const runtime = await import(cpu ? '/misa-cpu.js' : '/misa.js')
   receive = runtime.receive
   await runtime.default()
   document.title = display ? 'Misa · Audience' : 'Misa'

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Misa">
+  <rect width="64" height="64" rx="15" fill="#28214b"/>
+  <path fill="#c4b3ff" d="M9 51V31Q9 17 21 10l9 14v18l-9-14v23z"/>
+  <path fill="#fff0c9" d="M55 51V31Q55 17 43 10l-9 14v18l9-14v23z"/>
+  <path fill="#9780ec" d="M9 51l12-23v23z"/>
+  <path fill="#f5a170" d="M55 51 43 28v23z"/>
+</svg>
