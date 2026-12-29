@@ -72,7 +72,7 @@ for (const line of output.trim().split('\n').filter(Boolean)) {
   records.get(row.deck).push(row)
 }
 
-const themeCount = 9
+const themeCount = 14
 const presetCount = 4
 const results = songs.map(({ id, source, slides, file }) => {
   const deckPath = join(paths.outDir, file)

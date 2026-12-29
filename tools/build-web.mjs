@@ -30,9 +30,10 @@ const rune = metadata.packages.find(pkg => pkg.name === 'rune')
 for (const face of ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf']) {
   cpSync(join(dirname(rune.manifest_path), 'assets/web', face), new URL(face, out))
 }
-for (const file of ['AlloVariable.ttf', 'Allo-OFL.txt', 'SourceSerif4.ttf', 'SourceSerif4-OFL.txt', 'Inter-LICENSE.txt']) {
+const fonts = ['SourceSerif4.ttf', 'AlloVariable.ttf', 'Bitter.ttf', 'LexendDeca.ttf']
+for (const file of [...fonts, 'Allo-OFL.txt', 'SourceSerif4-OFL.txt', 'Bitter-OFL.txt', 'LexendDeca-OFL.txt', 'Inter-LICENSE.txt']) {
   cpSync(new URL('../themes/' + file, import.meta.url), new URL(file, out))
 }
-for (const name of ['misa_bg.wasm', 'misa.js', 'SourceSerif4.ttf', 'AlloVariable.ttf']) {
+for (const name of ['misa_bg.wasm', 'misa.js', ...fonts]) {
   writeFileSync(new URL(name + '.gz', out), gzipSync(readFileSync(new URL(name, out))))
 }

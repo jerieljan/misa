@@ -103,42 +103,7 @@ pub fn background() -> Pixels {
         pixel[1] = (23. + 3. * dusk + 75. * glow + dither) as u8;
         pixel[2] = (54. + 10. * dusk + 6. * glow + dither) as u8;
     }
-    // Sparkles follow the scalloped strings of lights above the words.
-    for (cx, cy, radius) in [
-        (235., 41., 7.),
-        (698., 64., 4.),
-        (1103., 42., 6.),
-        (1350., 83., 5.),
-        (1462., 503., 8.),
-        (1362., 656., 6.),
-        (1455., 732., 11.),
-        (1538., 699., 4.),
-        (1321., 367., 5.),
-    ] {
-        sparkle(&mut data, cx, cy, radius);
-    }
-    for i in 0..36 {
-        let x = 16. + i as f32 * 37.;
-        let y = 48. - 23. * ((x - 650.) / 147.).cos();
-        sparkle(&mut data, x, y, if i % 4 == 0 { 5. } else { 2.7 });
-    }
     let pixels = Pixels::new();
     pixels.set(w as u32, h as u32, data);
     pixels
-}
-
-fn sparkle(data: &mut [u8], cx: f32, cy: f32, radius: f32) {
-    for y in (cy - 24.) as usize..(cy + 24.) as usize {
-        for x in (cx - 24.) as usize..(cx + 24.) as usize {
-            let u = (x as f32 - cx).abs() / radius;
-            let v = (y as f32 - cy).abs() / radius;
-            let fade = (1. - (u * u + v * v) * (radius / 24.).powi(2)).max(0.);
-            let light = (1. - u * v * 6. - (u + v) * 0.56).max(0.)
-                + 0.65 * fade * fade / (1. + 4. * (u * u + v * v));
-            let i = (y * 1600 + x) * 4;
-            for (c, gold) in [255., 195., 99.].into_iter().enumerate() {
-                data[i + c] = (data[i + c] as f32 + gold * light) as u8;
-            }
-        }
-    }
 }

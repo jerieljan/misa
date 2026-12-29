@@ -44,7 +44,9 @@ pub fn run() {
     let mut app = App::new(spec);
     app = app
         .font_url("/SourceSerif4.ttf")
-        .font_url("/AlloVariable.ttf");
+        .font_url("/AlloVariable.ttf")
+        .font_url("/Bitter.ttf")
+        .font_url("/LexendDeca.ttf");
     if !audience {
         app = app.on_key_capture(key)
     }

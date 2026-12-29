@@ -52,19 +52,24 @@ The presenter starts with the **Ink** theme. Paper and Ink share line breaks and
 
 | Theme | Suggested use | Text layout |
 | --- | --- | --- |
-| Vine | Ordinary Time | Left-aligned serif text beside an olive branch on deep green |
-| Paschal | Easter and solemnities | Centered serif text beneath a gold sunburst on white |
-| Ember | Pentecost and feasts of martyrs | Bold sans serif text at the lower left beside a red stained-glass flame |
+| Lent | Ash Wednesday, Lent, Holy Week and penitential services | A narrow column of ivory text between two crosses on violet |
+| Marian | Immaculate Conception, Assumption and the Rosary | Right-aligned text beside a crown of twelve gold stars on sapphire blue |
+| Missal | Readings, Mass responses, Ordinary Time and solemnities | Top-left charcoal text and red rubrics inside a double frame on parchment |
+| Gaudete | Third Sunday of Advent and fourth Sunday of Lent (Laetare) | Centered text above a band of rose and violet stained glass |
+| Olive | Ordinary Time | Left-aligned serif text beside an olive branch on deep green |
+| Adoration | Eucharistic adoration, Benediction and Corpus Christi | Centered serif text beneath a gold monstrance on ivory |
+| Vigil | Easter Vigil and Easter season | Warm ivory text beside a Paschal candle on a dark background |
+| Ember | Pentecost and feasts of martyrs | Centered serif text beside a red stained-glass flame |
 | Parol | Christmas and New Year | Centered ivory text beside a gold and red star lantern |
-| Allo | Baptisms and family Masses | Rounded navy lettering above blue waves and a dove |
+| Allo | Baptisms and family Masses | Centered navy serif text beside a descending dove above water |
 
-All nine themes split long lyrics into parts. The small song title stays at the bottom as you move through the verses. Standalone title cards keep their larger type. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the [song review queue](dist/READABILITY.md).
+All 14 themes split long lyrics into parts. The small song title stays at the bottom as you move through the verses. Standalone title cards keep their larger type. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the [song review queue](dist/READABILITY.md).
 
 Anyone who can reach the LAN port can view the current slide. The full library, notes and controls are available only on the server computer. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
 
 The browser downloads the WebAssembly module, scripts and fonts from the presenter computer. No internet connection is needed during Mass. The first load transfers about 11 MB for the compressed WebAssembly module. Open the display before the service. [Rune’s experimental web target](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/WEB.md) can use WebGPU on localhost or trusted HTTPS. Expect CPU rendering on an ordinary HTTP network address. Check responsiveness on the actual projector computer.
 
-The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. [Allo Variable](https://allo.joshpuckett.me/), Source Serif 4 and Inter ship with the browser build for consistent text layout. Desktop Misa bundles the same text faces and runs independently of the web session.
+The presenter fetches the private library from the local server. Only the public slide content, theme and transition travel to the audience. [Allo Variable](https://allo.joshpuckett.me/), Source Serif 4, Bitter, Lexend Deca and Inter ship with the browser build for consistent text layout. Desktop Misa bundles the same text faces and runs independently of the web session.
 
 ## Use a separate slide library
 

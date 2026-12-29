@@ -1,4 +1,4 @@
-// Paschal white. The gilded host sits above the reading area, in the opening
+// Eucharistic Adoration. The gilded host sits above the reading area, in the opening
 // between two shallow vaults. All distances are in the 1600 × 900 slide space.
 use rune::Pixels;
 use std::f32::consts::TAU;

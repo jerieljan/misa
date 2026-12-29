@@ -6,11 +6,16 @@ pub enum Theme {
     Ink,
     Advent,
     Contrast,
-    Vine,
-    Paschal,
+    Olive,
+    Adoration,
+    Vigil,
     Ember,
     Parol,
     Allo,
+    Lent,
+    Marian,
+    Missal,
+    Gaudete,
 }
 
 // The same rectangle drives wrapping, pagination, placement and transitions.
@@ -27,16 +32,21 @@ pub struct TextArea {
 }
 
 impl Theme {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 14] = [
         Self::Paper,
         Self::Ink,
         Self::Advent,
         Self::Contrast,
-        Self::Vine,
-        Self::Paschal,
+        Self::Olive,
+        Self::Adoration,
+        Self::Vigil,
         Self::Ember,
         Self::Parol,
         Self::Allo,
+        Self::Lent,
+        Self::Marian,
+        Self::Missal,
+        Self::Gaudete,
     ];
 
     pub fn name(self) -> &'static str {
@@ -45,11 +55,16 @@ impl Theme {
             Self::Ink => "Ink",
             Self::Advent => "Advent",
             Self::Contrast => "Contrast",
-            Self::Vine => "Vine",
-            Self::Paschal => "Paschal",
+            Self::Olive => "Olive",
+            Self::Adoration => "Adoration",
+            Self::Vigil => "Vigil",
             Self::Ember => "Ember",
             Self::Parol => "Parol",
             Self::Allo => "Allo",
+            Self::Lent => "Lent",
+            Self::Marian => "Marian",
+            Self::Missal => "Missal",
+            Self::Gaudete => "Gaudete",
         }
     }
     pub fn id(self) -> &'static str {
@@ -58,14 +73,24 @@ impl Theme {
             Self::Ink => "ink",
             Self::Advent => "advent",
             Self::Contrast => "contrast",
-            Self::Vine => "vine",
-            Self::Paschal => "paschal",
+            Self::Olive => "olive",
+            Self::Adoration => "adoration",
+            Self::Vigil => "vigil",
             Self::Ember => "ember",
             Self::Parol => "parol",
             Self::Allo => "allo",
+            Self::Lent => "lent",
+            Self::Marian => "marian",
+            Self::Missal => "missal",
+            Self::Gaudete => "gaudete",
         }
     }
     pub fn parse(id: &str) -> Option<Self> {
+        let id = match id {
+            "vine" => "olive",
+            "paschal" => "adoration",
+            _ => id,
+        };
         Self::ALL.into_iter().find(|t| t.id() == id)
     }
     pub fn plain(self) -> bool {
@@ -95,7 +120,43 @@ impl Theme {
                     leading: 1.22,
                 }
             }
-            Self::Vine => TextArea {
+            Self::Lent => TextArea {
+                left: 290.,
+                top: 84.,
+                width: 1020.,
+                height: 732.,
+                horizontal: 0.5,
+                vertical: 0.5,
+                leading: 1.34,
+            },
+            Self::Marian => TextArea {
+                left: 260.,
+                top: 90.,
+                width: 1240.,
+                height: 700.,
+                horizontal: 1.,
+                vertical: 0.5,
+                leading: 1.22,
+            },
+            Self::Missal => TextArea {
+                left: 130.,
+                top: 100.,
+                width: 1340.,
+                height: 700.,
+                horizontal: 0.,
+                vertical: 0.,
+                leading: 1.26,
+            },
+            Self::Gaudete => TextArea {
+                left: 90.,
+                top: 76.,
+                width: 1420.,
+                height: 448.,
+                horizontal: 0.5,
+                vertical: 0.25,
+                leading: 1.2,
+            },
+            Self::Olive => TextArea {
                 left: 245.,
                 top: 80.,
                 width: 1265.,
@@ -104,7 +165,7 @@ impl Theme {
                 vertical: 0.5,
                 leading: 1.23,
             },
-            Self::Paschal => TextArea {
+            Self::Adoration => TextArea {
                 left: 80.,
                 top: 180.,
                 width: 1440.,
@@ -113,73 +174,47 @@ impl Theme {
                 vertical: 0.5,
                 leading: 1.24,
             },
-            Self::Parol => TextArea {
+            Self::Parol | Self::Ember | Self::Vigil | Self::Allo => TextArea {
                 left: 74.,
-                top: 108.,
+                top: 90.,
                 width: 1220.,
-                height: 670.,
+                height: 690.,
                 horizontal: 0.5,
                 vertical: 0.5,
                 leading: 1.21,
-            },
-            Self::Allo => TextArea {
-                left: 96.,
-                top: 70.,
-                width: 1408.,
-                height: 700.,
-                horizontal: 0.,
-                vertical: 0.5,
-                leading: 1.16,
-            },
-            Self::Ember => TextArea {
-                left: 76.,
-                top: 60.,
-                width: 1224.,
-                height: 768.,
-                horizontal: 0.,
-                vertical: 1.,
-                leading: 1.14,
             },
         }
     }
 
     pub fn body_weight(self, chorus: bool, dense: bool) -> f32 {
         match self {
-            Self::Allo => {
-                if chorus {
-                    720.
-                } else {
-                    510.
-                }
-            }
-            Self::Ember => {
-                if chorus {
-                    760.
-                } else {
-                    570.
-                }
-            }
             _ if chorus => 700.,
             _ if dense => 600.,
-            Self::Vine | Self::Paschal | Self::Parol => 500.,
-            _ => 400.,
+            Self::Missal => 450.,
+            Self::Gaudete => 550.,
+            _ if self.plain() || matches!(self, Self::Advent | Self::Contrast) => 400.,
+            _ => 500.,
         }
     }
 
     pub fn heading_weight(self) -> f32 {
         match self {
-            Self::Vine | Self::Paschal => 650.,
-            Self::Ember => 680.,
-            Self::Allo => 625.,
-            Self::Parol => 560.,
+            Self::Lent
+            | Self::Marian
+            | Self::Missal
+            | Self::Gaudete
+            | Self::Olive
+            | Self::Adoration => 650.,
+            Self::Ember | Self::Allo | Self::Vigil | Self::Parol => 560.,
             _ => 500.,
         }
     }
 
     pub fn footer_weight(self) -> f32 {
         match self {
-            Self::Vine => 450.,
-            Self::Paschal => 500.,
+            Self::Olive => 450.,
+            Self::Adoration | Self::Lent | Self::Marian | Self::Gaudete => 500.,
+            Self::Missal => 600.,
             Self::Ember | Self::Allo => 480.,
             _ => 400.,
         }
@@ -187,13 +222,18 @@ impl Theme {
 
     pub fn text_color(self, heading: bool, minor: bool, chorus: bool) -> u32 {
         let (body, refrain, title, footer) = match self {
+            Self::Lent => (0xfff6df, 0xffebc2, 0xefd9bf, 0xe3d4cb),
+            Self::Marian => (0xfffcf2, 0xffedbd, 0xffdc87, 0xffe5af),
+            Self::Missal => (0x1c1917, 0x561d24, 0x9f1d1d, 0x9f1d1d),
+            Self::Gaudete => (0xfffaf4, 0xffedca, 0xffedda, 0xfff2eb),
             Self::Paper => return 0x000000,
             Self::Ink | Self::Contrast => return 0xffffff,
             Self::Advent => (0xffffff, 0xffffff, 0xffd497, 0xffd497),
-            Self::Vine => (0xf0fdf4, 0xfef3c7, 0xfde68a, 0xa7f3d0),
-            Self::Paschal => (0x1c1917, 0x451a03, 0x50270a, 0x36312c),
+            Self::Olive => (0xf0fdf4, 0xfef3c7, 0xfde68a, 0xa7f3d0),
+            Self::Adoration => (0x1c1917, 0x451a03, 0x50270a, 0x36312c),
             Self::Parol => (0xfffbeb, 0xfef3c7, 0xfcd34d, 0xfde68a),
-            Self::Allo => (0x172554, 0x1e3a8a, 0x1e40af, 0x164e63),
+            Self::Allo => (0x172f42, 0x123e52, 0x235462, 0x315362),
+            Self::Vigil => (0xfff8e9, 0xffe2a0, 0xffd47a, 0xe6cda1),
             Self::Ember => (0xffffff, 0xfff7ed, 0xffedd5, 0xffe4e6),
         };
         if heading {
@@ -210,4 +250,18 @@ impl Theme {
     pub fn pins_title(self, page: &Page) -> bool {
         !self.plain() && page.song && !page.card && page.mode != crate::layout::Mode::Fixed
     }
+}
+
+// Use the same fine, deterministic grain at every display scale.
+pub fn painted_background(paint: impl Fn(f32, f32, f32) -> [u8; 3]) -> rune::Pixels {
+    let mut data = vec![255; 1600 * 900 * 4];
+    let mut seed = 17u32;
+    for (i, pixel) in data.chunks_exact_mut(4).enumerate() {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        let grain = (seed >> 24) as f32 / 256. - 0.5;
+        pixel[..3].copy_from_slice(&paint((i % 1600) as f32, (i / 1600) as f32, grain));
+    }
+    let pixels = rune::Pixels::new();
+    pixels.set(1600, 900, data);
+    pixels
 }

@@ -34,17 +34,27 @@ impl Line {
     pub fn style(&self, theme: Theme, scale: f32) -> TextStyle {
         let px = self.size * scale;
         let style = TextStyle::new(px, self.weight);
-        if theme == Theme::Allo && self.x.is_none() {
-            let label = self.minor || self.heading && self.size < 50.;
+        let label = self.minor || self.heading;
+        if theme == Theme::Allo && label && self.x.is_none() {
             style
                 .family(Family::Named("Allo Variable"))
-                .optical_size(if label { 14. } else { 32. })
-                .variations(if label { "'ROND' 50" } else { "'ROND' 85" })
+                .optical_size(self.size)
+                .variations("'ROND' 15")
         } else if theme.plain()
-            || theme == Theme::Ember
             || self.x.is_some()
-            || ((self.heading || self.minor)
-                && matches!(theme, Theme::Vine | Theme::Paschal | Theme::Parol))
+            || (label
+                && matches!(
+                    theme,
+                    Theme::Olive
+                        | Theme::Adoration
+                        | Theme::Parol
+                        | Theme::Ember
+                        | Theme::Vigil
+                        | Theme::Lent
+                        | Theme::Marian
+                        | Theme::Missal
+                        | Theme::Gaudete
+                ))
         {
             style
                 .family(Family::Named("Inter"))
@@ -56,7 +66,11 @@ impl Line {
             // Fix the optical size at the reference canvas. Otherwise Source Serif
             // widens its glyphs on small previews and can clip an already fitted line.
             style
-                .family(Family::Named("Source Serif 4"))
+                .family(Family::Named(match theme {
+                    Theme::Lent | Theme::Marian | Theme::Missal => "Bitter",
+                    Theme::Gaudete => "Lexend Deca",
+                    _ => "Source Serif 4",
+                }))
                 .optical_size(self.size)
         }
     }

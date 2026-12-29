@@ -1,14 +1,19 @@
+mod adoration;
 mod advent;
 mod allo;
 mod ember;
+mod gaudete;
 mod layout;
+mod lent;
+mod marian;
+mod missal;
+mod olive;
 mod parol;
-mod paschal;
 mod projection;
 mod readability;
 mod service;
 mod theme;
-mod vine;
+mod vigil;
 use readability::Profile;
 use theme::Theme;
 #[cfg(not(target_arch = "wasm32"))]
@@ -16,6 +21,8 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../themes/inter-latin.woff2"),
     include_bytes!("../../themes/SourceSerif4.ttf"),
     include_bytes!("../../themes/AlloVariable.ttf"),
+    include_bytes!("../../themes/Bitter.ttf"),
+    include_bytes!("../../themes/LexendDeca.ttf"),
 ];
 #[cfg(target_arch = "wasm32")]
 const FONTS: &[&[u8]] = &[include_bytes!("../../themes/inter-latin.woff2")];

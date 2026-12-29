@@ -117,6 +117,8 @@ fn main() {
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=../themes/AlloVariable.ttf");
     println!("cargo:rerun-if-changed=../themes/SourceSerif4.ttf");
+    println!("cargo:rerun-if-changed=../themes/Bitter.ttf");
+    println!("cargo:rerun-if-changed=../themes/LexendDeca.ttf");
     println!("cargo:rerun-if-changed=../themes/inter-latin.woff2");
 
     let mut sources: Vec<String> = fs::read_dir("src")
@@ -134,6 +136,8 @@ fn main() {
     files.extend([
         "../themes/AlloVariable.ttf".to_string(),
         "../themes/SourceSerif4.ttf".to_string(),
+        "../themes/Bitter.ttf".to_string(),
+        "../themes/LexendDeca.ttf".to_string(),
         "../themes/inter-latin.woff2".to_string(),
     ]);
     for file in files {

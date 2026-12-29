@@ -184,14 +184,19 @@ fn draw_slide(
             ),
             Theme::Contrast => root.fill(Color::BLACK),
             Theme::Advent => illustrated(root, super::advent::sky),
-            Theme::Vine => illustrated(root, super::vine::background),
-            Theme::Paschal => illustrated(root, super::paschal::background),
+            Theme::Olive => illustrated(root, super::olive::background),
+            Theme::Adoration => illustrated(root, super::adoration::background),
+            Theme::Vigil => illustrated(root, super::vigil::background),
+            Theme::Lent => illustrated(root, super::lent::background),
+            Theme::Marian => illustrated(root, super::marian::background),
+            Theme::Missal => illustrated(root, super::missal::background),
+            Theme::Gaudete => illustrated(root, super::gaudete::background),
             Theme::Ember => illustrated(root, super::ember::background),
             Theme::Parol => illustrated(root, super::parol::background),
             Theme::Allo => illustrated(root, super::allo::background).child(
-                icon(&super::allo::DOVE, 134. * scale)
-                    .color(c(0x287bc0))
-                    .absolute(1385. * scale, 768. * scale),
+                icon(&super::allo::DOVE, 160. * scale)
+                    .color(c(0x326372))
+                    .absolute(1360. * scale, 529. * scale),
             ),
         }
     };
