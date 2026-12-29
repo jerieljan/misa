@@ -98,7 +98,19 @@ async function loadArtwork() {
   return art
 }
 
+// High-density phones spend most of a software frame rasterizing pixels.
+// Keep CSS coordinates and use the native resolution on WebGPU devices.
+async function usesMobileCpu() {
+  if (!matchMedia('(pointer: coarse)').matches) return false
+  try {
+    return !(await navigator.gpu?.requestAdapter())
+  } catch {
+    return true
+  }
+}
+
 async function start() {
+  const mobileCpuPromise = usesMobileCpu()
   const artworkPromise = loadArtwork()
   if (!display) {
     notice.textContent = 'Opening Misa…'
@@ -114,9 +126,14 @@ async function start() {
     catalog = initial.data
     revision = initial.revision
   }
-  const art = await artworkPromise
+  const [art, mobileCpu] = await Promise.all([artworkPromise, mobileCpuPromise])
+  const limit = 1.5
   window.misa = {
+    mobileCpu: () => mobileCpu,
     display: () => display,
+    pixelRatio: () => Math.min(window.devicePixelRatio, limit),
+    // An empty box list makes Rune measure contentRect using the same scale.
+    pixelBoxes: entry => window.devicePixelRatio > limit ? [] : entry.devicePixelContentBoxSize,
     readability: () => {
       try { return display ? '' : localStorage.getItem('misa.readability') || '' }
       catch { return '' }
@@ -130,7 +147,7 @@ async function start() {
     send,
     openDisplay: () => window.open('/display', 'misa-display'),
   }
-  const runtime = await import('/misa.js')
+  const runtime = await import(mobileCpu ? '/misa-mobile.js' : '/misa.js')
   receive = runtime.receive
   await runtime.default()
   document.title = display ? 'Misa · Audience' : 'Misa'

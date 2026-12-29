@@ -117,6 +117,7 @@ enum Playback {
 }
 
 struct State {
+    mobile_cpu: bool,
     decks: Vec<Deck>,
     remote: Option<Deck>,
     art: [std::cell::OnceCell<Pixels>; 4],
@@ -226,6 +227,10 @@ impl State {
             part: 0,
         };
         Self {
+            #[cfg(target_arch = "wasm32")]
+            mobile_cpu: web::mobile_cpu(),
+            #[cfg(not(target_arch = "wasm32"))]
+            mobile_cpu: false,
             decks,
             remote: None,
             art: Default::default(),

@@ -23,6 +23,19 @@ run('wasm-bindgen', ['--target', 'web', '--no-typescript', '--remove-name-sectio
   'target/wasm32-unknown-unknown/release/misa.wasm'])
 cpSync(new URL('../web/', import.meta.url), out, { recursive: true })
 
+// Rune has no public CPU resolution setting. Adapt only its two wasm-bindgen
+// reads so the browser's own screen and resize APIs retain native values.
+const bindings = new URL('misa.js', out)
+let glue = readFileSync(bindings, 'utf8')
+for (const [read, replacement] of [
+  ['arg0.devicePixelRatio', 'window.misa.pixelRatio()'],
+  ['arg0.devicePixelContentBoxSize', 'window.misa.pixelBoxes(arg0)'],
+]) {
+  if (glue.split(read).length !== 2) throw Error(`Check Rune's generated binding for ${read}`)
+  glue = glue.replace(read, replacement)
+}
+writeFileSync(new URL('misa-mobile.js', out), glue)
+
 // Use the complete Inter faces that match Rune's embedded first-frame subsets.
 const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked',
   '--filter-platform', 'wasm32-unknown-unknown'], { cwd, encoding: 'utf8', maxBuffer: 16 << 20 }))
@@ -34,6 +47,6 @@ const fonts = ['SourceSerif4.ttf', 'AlloVariable.ttf', 'Bitter.ttf', 'LexendDeca
 for (const file of [...fonts, 'Allo-OFL.txt', 'SourceSerif4-OFL.txt', 'Bitter-OFL.txt', 'LexendDeca-OFL.txt', 'Inter-LICENSE.txt']) {
   cpSync(new URL('../themes/' + file, import.meta.url), new URL(file, out))
 }
-for (const name of ['misa_bg.wasm', 'misa.js', ...fonts]) {
+for (const name of ['misa_bg.wasm', 'misa.js', 'misa-mobile.js', ...fonts]) {
   writeFileSync(new URL(name + '.gz', out), gzipSync(readFileSync(new URL(name, out))))
 }

@@ -162,6 +162,10 @@ fn draw_slide(
     let root = col().size(w, h).clip_soft(0.);
     let illustrated = |root: El, paint: fn() -> rune::Pixels| {
         let background = s.backgrounds[t as usize].get_or_init(paint);
+        if s.mobile_cpu {
+            // Isolate illustration and text together under the feathered clip.
+            return root.pixels_fit(background, SurfaceFit::Fill);
+        }
         root.child(
             el().key(format!("{slot}-background"))
                 .absolute(0., 0.)
@@ -455,7 +459,17 @@ fn projection(
     let previous = format!("{slot}-previous");
     let outgoing = layer(from.as_ref(), to.as_ref(), &previous, eased, -48.);
     let incoming = layer(to.as_ref(), from.as_ref(), slot, 1. - eased, 48.);
-    let incoming = if old.effect == Transition::Wipe {
+    let incoming = if old.effect == Transition::Wipe && s.mobile_cpu {
+        // The CPU renderer supports a feathered clip but skips layer masks.
+        // Move the clip edge while keeping the slide at its full size.
+        let height = width * 9. / 16.;
+        let feather = height * 0.30;
+        let edge = progress * (height + feather);
+        col()
+            .size(width, edge)
+            .clip_fade_linear(0., 0., 0., feather)
+            .child(incoming.absolute(0., 0.))
+    } else if old.effect == Transition::Wipe {
         // Sweep a soft edge entirely past both ends of the slide.
         let feather = 0.30;
         let edge = progress * (1. + feather);
