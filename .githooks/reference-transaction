@@ -1,0 +1,39 @@
+#!/bin/sh
+
+[ "$1" = prepared ] || exit 0
+
+while read -r old new ref; do
+    [ "$ref" = refs/heads/master ] || continue
+
+    case "$new" in
+        *[!0]*) ;;
+        *) continue ;; # A deletion introduces no commits.
+    esac
+
+    if ! tip=$(git rev-parse --verify --quiet "$new^{commit}") || [ "$tip" != "$new" ]; then
+        printf '%s\n' 'master must point directly to a commit.' >&2
+        exit 1
+    fi
+
+    # An unspecified old ID can also mean a forced update of an existing branch.
+    case "$old" in
+        *[!0]*) ;;
+        *) old=$(git rev-parse --verify --quiet "$ref") || old= ;;
+    esac
+
+    if ! commits=$(git --no-replace-objects rev-list "$tip" ${old:+"^$old"}); then
+        printf '%s\n' 'Could not list the commits entering master.' >&2
+        exit 1
+    fi
+
+    for commit in $commits; do
+        if ! details=$(git --no-replace-objects verify-commit "$commit" </dev/null 2>&1); then
+            printf 'master requires a valid signature on commit %s.\n' "$commit" >&2
+            [ -z "$details" ] || printf '%s\n' "$details" >&2
+            printf '%s\n' 'Sign the commit or configure Git to verify its signing key, then retry.' >&2
+            exit 1
+        fi
+    done
+done
+
+exit 0

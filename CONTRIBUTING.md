@@ -17,3 +17,17 @@ Record the source, license name, and any required attribution near the material.
 Store working song libraries and parish slide libraries outside the Misa checkout. A sibling directory or a separate private repository works well. This makes it harder to stage or publish the library by accident. Point Misa to it with `--data /path/to/your-library` or follow the [library configuration guide](README.md#use-a-separate-slide-library).
 
 Keep original decks, local artwork, presenter notes from real services, and generated library output with that library. A generated `Viewer.html` contains the library's presenter notes and hidden slides. Before committing, review the staged files with `git diff --cached --name-only` and check the staged changes for any library content or generated output.
+
+## Sign commits that enter `master`
+
+From the repository root, copy the hook into each clone's Git hooks directory. Run the same command when the hook changes.
+
+```sh
+cp -ip .githooks/reference-transaction "$(git rev-parse --git-path hooks/reference-transaction)"
+```
+
+If you already have a `reference-transaction` hook, integrate this check into it. The hook checks each commit newly added to local `master`, including direct commits and fast-forward merges. Configure Git to verify the signing keys used by those commits. To sign your own commits by default, configure your signing key and run `git config --local commit.gpgsign true`.
+
+If the hook rejects a fast-forward, `master` stays at its original commit, but Git may leave the incoming changes staged. Check `git status` before retrying.
+
+The hook runs in your clone. On GitHub, use the [Require signed commits rule](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-signed-commits) to enforce signatures on the remote `master` branch.
