@@ -1,0 +1,4 @@
+interface:
+  display_name: "Compose Misa Slides"
+  short_description: "Create and check a Misa slide library for your community"
+  default_prompt: "Use $compose-misa-slides to turn our supplied order of service and texts into a Misa library and check the playback order."
