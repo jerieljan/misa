@@ -27,6 +27,7 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 | Keep presenting across song, version and theme changes | Choose Follow while live or frozen. Choose it again to return to Live. |
 | Hold the current output while browsing other slides | Freeze or H, including while following |
 | Advance or go back | Space, arrows, Page Up or Page Down, section names or thumbnails |
+| Jump to a slide | Outside the library, type its number and press Enter. Press Esc to cancel or wait two seconds after the last digit. |
 | Return to a saved service after a song | R |
 | Return to black and preview | Stop or B. This also ends Following. While typing in search, use the button. |
 

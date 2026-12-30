@@ -116,12 +116,18 @@ enum Playback {
     Following,
 }
 
+struct SlideJump {
+    digits: String,
+    expires_ms: i64,
+}
+
 struct State {
     decks: Vec<Deck>,
     remote: Option<Deck>,
     art: [std::cell::OnceCell<Pixels>; 4],
     backgrounds: [std::cell::OnceCell<Pixels>; Theme::ALL.len()],
     selected: Frame,
+    jump: Option<SlideJump>,
     settings_open: bool,
     save_failed: bool,
     live: Option<Frame>,
@@ -240,6 +246,7 @@ impl State {
             playback: Playback::Preview,
             positions,
             service: None,
+            jump: None,
             search: None,
             input: rune::TextEdit::new(""),
             kind: "",
@@ -263,7 +270,11 @@ impl State {
     fn deck(&self) -> &Deck {
         &self.decks[self.selected.deck]
     }
+    fn pending_jump(&self, now: i64) -> Option<&SlideJump> {
+        self.jump.as_ref().filter(|jump| now < jump.expires_ms)
+    }
     fn select(&mut self, frame: Frame) {
+        self.jump = None;
         if frame == self.selected {
             return;
         }
@@ -491,6 +502,7 @@ impl State {
         self.search(String::new());
     }
     fn search(&mut self, q: String) {
+        self.jump = None;
         self.settings_open = false;
         if self.search.is_none() {
             self.input = rune::TextEdit::new(&q);
@@ -605,6 +617,33 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
         }
     } else {
         match &e.key {
+            Key::Text(t)
+                if !s.settings_open && t.len() == 1 && t.as_bytes()[0].is_ascii_digit() =>
+            {
+                let now = tx.unix_ms();
+                let jump = s.jump.get_or_insert_with(|| SlideJump {
+                    digits: String::new(),
+                    expires_ms: 0,
+                });
+                if now >= jump.expires_ms {
+                    jump.digits.clear();
+                }
+                jump.digits.push_str(t);
+                jump.expires_ms = now + 2_000;
+                return true;
+            }
+            Key::Enter if s.pending_jump(tx.unix_ms()).is_some() => {
+                let jump = s.jump.take().unwrap();
+                if let Ok(number) = jump.digits.parse::<usize>()
+                    && let Some(i) = s.deck().pages.iter().position(|p| p.number == number)
+                {
+                    s.go(i);
+                }
+            }
+            Key::Escape if s.pending_jump(tx.unix_ms()).is_some() => {
+                s.jump = None;
+                return true;
+            }
             Key::Escape if s.settings_open => s.settings_open = false,
             Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown
                 if s.settings_open =>

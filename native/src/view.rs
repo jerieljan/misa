@@ -1322,6 +1322,7 @@ fn readability_button(s: &State) -> El {
         .px(0.)
         .child(label("Aa", 16., if s.settings_open { GOLD } else { WHITE }))
         .on_press(|s: &mut State, tx: &mut Tx| {
+            s.jump = None;
             s.settings_open = !s.settings_open;
             if s.settings_open {
                 tx.focus_when_shown("profile", true);
@@ -1508,13 +1509,19 @@ fn presentation_controls(s: &State, compact: bool, separate_pickers: bool) -> El
     actions
 }
 
-fn paging(s: &State, width: f32) -> El {
+fn paging(s: &State, cx: &Cx<State>, width: f32) -> El {
+    let indicator = if let Some(jump) = s.pending_jump(cx.unix_ms()) {
+        cx.wake_at_unix(jump.expires_ms);
+        label(format!("Go to {} ↵", jump.digits), 15., GOLD).truncate()
+    } else {
+        label(position(s.selected, s.deck()), 14., MUTED)
+    };
     let mut controls = row()
         .justify_center()
         .items_center()
         .gap(8.)
         .child(button("previous", "←", |s| s.step(-1)).label("Previous slide"))
-        .child(label(position(s.selected, s.deck()), 14., MUTED))
+        .child(indicator)
         .child(button("next", "→", |s| s.step(1)).label("Next slide"));
     if s.service.is_some() && s.deck().kind != "service" {
         let mut back = control_frame("resume", "Return to service")
@@ -1743,7 +1750,7 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
                 .gap(10.)
                 .child(label(&p.section, 14., GOLD).truncate())
                 .child(preview(s, cx, sw))
-                .child(paging(s, sw)),
+                .child(paging(s, cx, sw)),
         ),
     );
     let mut strip = row().gap(8.);
@@ -1976,7 +1983,7 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
                 .w(width)
                 .gap(8.)
                 .child(preview(s, cx, width))
-                .child(paging(s, width)),
+                .child(paging(s, cx, width)),
         ),
     )
     .child(cues)
