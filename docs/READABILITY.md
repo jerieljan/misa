@@ -31,7 +31,7 @@ From the project root, run the following after changing content, fonts, themes o
 bun run certify
 ```
 
-This rebuilds the Markdown library, measures every song version including hidden slides, and writes a [review queue](dist/READABILITY.md) and [per-page measurements](dist/readability.json). These local files describe the last run. Rebuild them before relying on a status. Use `bun run certify --check` to return a failing exit code for automated problems or expired reviews. Unreviewed versions that pass automation do not fail this command.
+This rebuilds the Markdown library, measures every song version including hidden slides, and writes a review queue (`dist/READABILITY.md`) and per-page measurements (`dist/readability.json`). These local files describe the last run. Rebuild them before relying on a status. Use `bun run certify --check` to return a failing exit code for automated problems or expired reviews. Unreviewed versions that pass automation do not fail this command.
 
 The audit checks each song slide in all 56 combinations of the four presets and 14 Rune themes. It checks the measured bounds, visible line count, minimum size, empty pages, word order and completeness, inseparable boxes and omitted media. It flags responsive text more than 15% below target for consistency review. It sends each projected part through the same serialization and decoding code used by the browser and compares the resulting lines. It cannot measure viewing distance, room lighting, contrast on a particular panel or the musical timing of a turn. Custom profiles and the legacy React and portable viewers are outside this certification.
 
@@ -46,15 +46,15 @@ The audit checks each song slide in all 56 combinations of the four presets and 
 ## Review one version
 
 1. Select an ID from the queue. Compare the source with the intended arrangement. Check repeats, section order, translations, hidden cues and notes. Keep each variant independent.
-2. Run `bun run certify --inspect aleluya-pptx-e28ce585`, substituting the selected ID. The output groups identical text layouts and lists the themes and presets that produce each one. A slash marks a line break and a double bar marks a page turn. Check each distinct turn against the sung phrases. Inspect cards, visual layouts and flagged pages in Misa.
-3. Edit only the affected source. Preserve words, punctuation and mandatory slide breaks. Refer uncertain translations or timing to someone familiar with the arrangement. See the [single-pass review record](library/READABILITY-REVIEW.md).
+2. Run `bun run certify --inspect sample-at-this-table`, substituting the selected ID. The output groups identical text layouts and lists the themes and presets that produce each one. A slash marks a line break and a double bar marks a page turn. Check each distinct turn against the sung phrases. Inspect cards, visual layouts and flagged pages in Misa.
+3. Edit only the affected source. Preserve words, punctuation and mandatory slide breaks. Refer uncertain translations or timing to someone familiar with the arrangement.
 4. When the review is complete, record who approved it. Replace both placeholders in the command below. Repeat `--approve` for multiple reviewed versions.
 
 ```sh
 bun run certify --approve SONG-ID --reviewer "Reviewer name"
 ```
 
-The command refuses failed versions and wholly fixed decks. After you resolve a concern, approval removes that version from the [editorial queue](library/readability-holds.json). Commit the queue and [approval record](library/readability-approvals.json) with the reviewed changes.
+The command refuses failed versions and wholly fixed decks. After you resolve a concern, approval removes that version from the editorial queue (`library/readability-holds.json`). Commit the queue and approval record (`library/readability-approvals.json`) with the reviewed changes.
 
 Each decision identifies the reviewer and the exact compiled version, rendering inputs and measured results. Changes to those inputs expire approvals. Open concerns remain visible with the previous version's slide numbers until a reviewer resolves them. The `--check` exit code covers automated failures and expired approvals. Editorial follow-up alone does not fail it.
 

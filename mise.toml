@@ -1,0 +1,3 @@
+[tasks.check]
+description = "Check the TypeScript server and React presenter"
+run = "bun run tsc --noEmit"

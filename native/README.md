@@ -33,7 +33,7 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 
 The selected transition applies to slide changes, text resizing, Start from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes freezes the output until you select the blue **Freeze** button or press F. With **Follow** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While following, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 
-Choose **Service** for a collection’s own designs. It uses Ink on ordinary slides. Paper and Ink use Inter. Lent, Marian and Missal use Bitter for body text. Gaudete uses Lexend Deca. The remaining themes use Source Serif 4 for body text. All 14 standard themes support [responsive lyrics](../READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
+Choose **Service** for a collection’s own designs. It uses Ink on ordinary slides. Paper and Ink use Inter. Lent, Marian and Missal use Bitter for body text. Gaudete uses Lexend Deca. The remaining themes use Source Serif 4 for body text. All 14 standard themes support [responsive lyrics](../docs/READABILITY.md). Check warnings before presenting. Imported graphics, videos and builds are not reproduced.
 
 ## Drive Rune without opening windows
 
@@ -62,4 +62,4 @@ target/debug/misa rehearse inspect f 'readability=Small TV' f next prev b
 target/release/misa rehearse certify > ../dist/measurements.jsonl
 ```
 
-Use [the certification command](../READABILITY.md) from the project root to build the release executable and generate a grouped report. The original `audit` action still reports the minimum text size and total line count across all parts for each logical slide.
+Use [the certification command](../docs/READABILITY.md) from the project root to build the release executable and generate a grouped report. The original `audit` action still reports the minimum text size and total line count across all parts for each logical slide.

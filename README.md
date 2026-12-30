@@ -4,7 +4,7 @@ Misa runs in a browser or as a [native desktop app](native/README.md). Both use 
 
 Edit the shared Rune views in [native/src/view.rs](native/src/view.rs), the browser integration in [native/src/web.rs](native/src/web.rs) and [web/](web/), and the public [sample library](examples/sample-library/README.md). The [original React presenter](live/) and [portable offline viewer](viewer/) remain available.
 
-[Readability and certification](READABILITY.md) · [Project foundations](FOUNDATIONS.md) · [Authoring guide](FORMAT.md) · [Sample library](examples/sample-library/README.md)
+[Documentation](docs/README.md) · [Readability and certification](docs/READABILITY.md) · [Project foundations](docs/FOUNDATIONS.md) · [Authoring guide](docs/FORMAT.md) · [Sample library](examples/sample-library/README.md)
 
 Start with the foundations guide to learn how to keep variations independent, how the viewer handles slide breaks and what to check before retiring an original deck.
 
@@ -40,7 +40,7 @@ Click the title to switch between service collections in your library. Each keep
 
 Press **S** to search this collection by section or words on a slide. Press **/** from the presenter to search the whole library. **Show skipped** reveals alternatives for private review. A section jump while live works like a slide change. Freeze first to preview privately.
 
-Choose **Service** in the theme picker to use the collection’s designs. This option appears for decks with custom designs and stays available while selected. Slides without a design use Ink. Ink and Contrast now use their regular layouts throughout a service. Posters and black pauses stay the same in every theme. See [editing collections](FORMAT.md#edit-a-collection) for weekly changes and local artwork.
+Choose **Service** in the theme picker to use the collection’s designs. This option appears for decks with custom designs and stays available while selected. Slides without a design use Ink. Ink and Contrast now use their regular layouts throughout a service. Posters and black pauses stay the same in every theme. See [editing collections](docs/FORMAT.md#edit-a-collection) for weekly changes and local artwork.
 
 ### Presentation settings
 
@@ -65,7 +65,7 @@ The presenter starts with the **Ink** theme. Paper and Ink share line breaks and
 | Parol | Christmas and New Year | Centered ivory text beside a gold and red star lantern |
 | Spring | Baptisms and family Masses | Centered navy serif text above quiet baptismal water bands |
 
-All 14 themes split long lyrics into parts. The small song title stays at the bottom as you move through the verses. Standalone title cards keep their larger type. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the [song review queue](dist/READABILITY.md).
+All 14 themes split long lyrics into parts. The small song title stays at the bottom as you move through the verses. Standalone title cards keep their larger type. Use the arrow keys to check each part. Inspect warnings for paired boxes, media or small text before going live. See [Readability](docs/READABILITY.md) for settings and the review process. Run `bun run certify` after library or layout changes to rebuild the song review queue in `dist/READABILITY.md`.
 
 Anyone who can reach the LAN port can view the current slide. Presenter access is local unless you enable phone pairing. Use one presenter tab. The server remembers the last projected page in memory. A display that loses its connection holds its page and reconnects automatically. Restarting the server clears the output.
 
@@ -91,7 +91,7 @@ By default, the server listens only on `127.0.0.1`. Set `"lan": true` in [the co
 
 ## Use a separate slide library
 
-Misa works with any slide library that follows [FORMAT.md](FORMAT.md). To use your library every time, create `~/.config/misa/config.jsonc`. Misa uses `$XDG_CONFIG_HOME/misa/config.jsonc` if set to an absolute path, or `%APPDATA%\misa\config.jsonc` on Windows when available.
+Misa works with any slide library that follows [FORMAT.md](docs/FORMAT.md). To use your library every time, create `~/.config/misa/config.jsonc`. Misa uses `$XDG_CONFIG_HOME/misa/config.jsonc` if set to an absolute path, or `%APPDATA%\misa\config.jsonc` on Windows when available.
 
 ```jsonc
 {
@@ -127,7 +127,7 @@ All server modes compile Markdown on startup and watch for edits. A successful r
 
 ## Portable offline viewer
 
-Open [Viewer.html](Viewer.html) in a browser to search and present the library offline. The file embeds all decks and presenter notes. Keep it on the presenter's computer.
+Open `Viewer.html` in a browser to search and present the library offline. The file embeds all decks and presenter notes. Keep it on the presenter's computer.
 
 Press `/` to search, then Enter to open the first match. Choose a version below the title where available. Press `F` to present, use the arrow keys to navigate, `B` to black out the screen and Escape to return. On a touch screen, tap the left quarter to go back, the upper-right corner to exit or elsewhere to advance. Open a service before switching to a song to get a return button in the library. Positions last until you reload.
 
