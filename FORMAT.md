@@ -2,7 +2,7 @@
 
 See [Project foundations](FOUNDATIONS.md) for the design decisions behind this format. The local browse page and JSON indexes become available after the first [build](README.md).
 
-[Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Mass](presentations/service/mass/index.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-6-pptx-18fd5465.md)
+[Browse editable files](dist/INDEX.md) · [All My Days](presentations/song/all-my-days/all-my-days-pptx-25bfef66.md) · [Community Gathering](presentations/service/mass/index.md) · [Mi Alma Canta](presentations/song/mi-alma-canta/mi-alma-canta-6-pptx-18fd5465.md)
 
 Edit Markdown in `presentations/`. A presentation can use a single file or an ordered collection of section files. Songs, prayers, announcements and whole services follow the same rules. The file's identity comes from its `id`, so moving or renaming it does not break references. Keep the ID when revising a presentation. Give each new variation a new ID.
 
@@ -10,7 +10,7 @@ Run `uv run tools/presentations.py build` after editing (pass `--source <dir>/pr
 
 ## Edit a collection
 
-Start with [Mass](presentations/service/mass/index.md) or [New Roman Missal](presentations/service/new-roman-missal/index.md). The YAML header in `index.md` defines one library entry. For each section the compiler reads `sections/<id>.md` from the same folder. Use the normal slide syntax in these files without a header or section headings. The order of entries controls playback. Adjacent sections with the same group share a collapsible heading.
+Start with [Community Gathering](presentations/service/mass/index.md) or [Rehearsal Responses](presentations/service/new-roman-missal/index.md). The YAML header in `index.md` defines one library entry. For each section the compiler reads `sections/<id>.md` from the same folder. Use the normal slide syntax in these files without a header or section headings. The order of entries controls playback. Adjacent sections with the same group share a collapsible heading.
 
 ```yaml
 ---

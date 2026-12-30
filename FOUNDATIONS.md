@@ -54,7 +54,7 @@ The HTML file contains every deck, including hidden slides and presenter notes. 
 
 ## Playback and layout
 
-The most recently opened `service` is the return destination. For example, open [New Roman Missal](presentations/service/new-roman-missal/index.md), advance to a reading, leave full screen and open a song. Choose **Return to New Roman Missal** in the library to resume. Opening another service changes the destination. Reloading clears saved positions.
+The most recently opened `service` is the return destination. For example, open [Rehearsal Responses](presentations/service/new-roman-missal/index.md), advance to a reading, leave full screen and open a song. Choose **Return to Rehearsal Responses** in the library to resume. Opening another service changes the destination. Reloading clears saved positions.
 
 Three numbers can describe different things during migration.
 

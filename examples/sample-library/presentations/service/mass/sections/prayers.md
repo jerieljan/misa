@@ -1,5 +1,5 @@
 <!-- slide {"design": "prayer-title"} -->
-Prayers of the Community
+Community Intentions
 
 ---
 
