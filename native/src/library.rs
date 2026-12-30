@@ -249,8 +249,7 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
                 footer,
                 notes: field(slide, "notes"),
                 hidden: slide["hidden"] == true,
-                media: crate::service::missing(&design)
-                    || slide["omittedMedia"] == true
+                media: slide["omittedMedia"] == true
                     || design.is_empty()
                         && slide["media"].as_array().is_some_and(|a| !a.is_empty()),
             });
@@ -272,6 +271,9 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
 }
 
 impl Page {
+    pub fn missing_media(&self, theme: crate::Theme) -> bool {
+        self.media || (crate::service::active(self, theme) && crate::service::missing(&self.design))
+    }
     pub fn title(&self) -> &str {
         if self.heading.is_empty() {
             &self.song_title

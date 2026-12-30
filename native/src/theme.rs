@@ -16,6 +16,7 @@ pub enum Theme {
     Marian,
     Missal,
     Gaudete,
+    Service,
 }
 
 // The same rectangle drives wrapping, pagination, placement and transitions.
@@ -32,7 +33,7 @@ pub struct TextArea {
 }
 
 impl Theme {
-    pub const ALL: [Self; 14] = [
+    pub const STANDARD: [Self; 14] = [
         Self::Paper,
         Self::Ink,
         Self::Advent,
@@ -53,6 +54,7 @@ impl Theme {
         match self {
             Self::Paper => "Paper",
             Self::Ink => "Ink",
+            Self::Service => "Service",
             Self::Advent => "Advent",
             Self::Contrast => "Contrast",
             Self::Olive => "Olive",
@@ -71,6 +73,7 @@ impl Theme {
         match self {
             Self::Paper => "paper",
             Self::Ink => "ink",
+            Self::Service => "service",
             Self::Advent => "advent",
             Self::Contrast => "contrast",
             Self::Olive => "olive",
@@ -92,15 +95,26 @@ impl Theme {
             "allo" => "spring",
             _ => id,
         };
-        Self::ALL.into_iter().find(|t| t.id() == id)
+        Self::STANDARD
+            .into_iter()
+            .chain([Self::Service])
+            .find(|t| t.id() == id)
     }
     pub fn plain(self) -> bool {
-        matches!(self, Self::Paper | Self::Ink)
+        matches!(self, Self::Paper | Self::Ink | Self::Service)
+    }
+
+    pub fn layout_key(self, page: &Page) -> Self {
+        if self.plain() && !crate::service::active(page, self) {
+            Self::Paper
+        } else {
+            self
+        }
     }
 
     pub fn area(self, card: bool, dense: bool) -> TextArea {
         match self {
-            Self::Paper | Self::Ink if !dense => TextArea {
+            Self::Paper | Self::Ink | Self::Service if !dense => TextArea {
                 left: 88.,
                 top: 54.,
                 width: 1424.,
@@ -109,7 +123,7 @@ impl Theme {
                 vertical: if card { 1. } else { 0. },
                 leading: 1.18,
             },
-            Self::Paper | Self::Ink | Self::Advent | Self::Contrast => {
+            Self::Paper | Self::Ink | Self::Service | Self::Advent | Self::Contrast => {
                 let height = if self.plain() { 810. } else { 512. };
                 TextArea {
                     left: 105.,
@@ -237,7 +251,7 @@ impl Theme {
             Self::Missal => (0x1c1917, 0x561d24, 0x9f1d1d, 0x9f1d1d),
             Self::Gaudete => (0xfffaf4, 0xffedca, 0xffedda, 0xfff2eb),
             Self::Paper => return 0x000000,
-            Self::Ink | Self::Contrast => return 0xffffff,
+            Self::Ink | Self::Service | Self::Contrast => return 0xffffff,
             Self::Advent => (0xffffff, 0xffffff, 0xffd497, 0xffd497),
             Self::Olive => (0xf0fdf4, 0xfef3c7, 0xfde68a, 0xa7f3d0),
             Self::Adoration => (0x1c1917, 0x451a03, 0x50270a, 0x36312c),

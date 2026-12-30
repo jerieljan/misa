@@ -40,13 +40,15 @@ Click the title to switch between service collections in your library. Each keep
 
 Press **S** to search this collection by section or words on a slide. Press **/** from the presenter to search the whole library. **Show skipped** reveals alternatives for private review. A section jump while live works like a slide change. Freeze first to preview privately.
 
-Choose **Ink** for the original service designs or **Contrast** for white text on black. The image-only poster keeps its artwork. The other themes apply their regular text layouts. See [editing collections](FORMAT.md#edit-a-collection) for weekly changes and local artwork.
+Choose **Service** in the theme picker to use the collection’s designs. This option appears for decks with custom designs and stays available while selected. Slides without a design use Ink. Ink and Contrast now use their regular layouts throughout a service. Posters and black pauses stay the same in every theme. See [editing collections](FORMAT.md#edit-a-collection) for weekly changes and local artwork.
 
 ### Presentation settings
 
 Use the transition menu beside the theme picker to change how the audience sees the next slide. **Gradient wipe** is the default and reveals the new slide from top to bottom with a soft edge. **None** switches instantly. **Crossfade** blends slides together. **Magic Move** moves and resizes matching lines while fading other text in and out. Only **Magic Move** moves a song title from its title card to the verse. Readability adjustments still animate with any transition enabled. The selected transition also applies when you press **Start** from black or **Stop** to return to black.
 
 Choose **Aa** next to the theme to set readability. Start with **Small TV**, **Large TV**, **Projector** (default) or **Large venue**. Adjust the preferred and maximum line counts, text size and minimum size. Misa saves the settings on this device. For mixed screens, choose settings that work on the hardest screen to read. Changing settings follows the same Freeze and Follow rules as switching themes.
+
+To apply your readability settings to prayers, readings and other non-song text, turn on **Aa → Scale non-song text**. It starts off. The Service theme fits text inside the original design, so long passages may still need smaller type.
 
 The presenter starts with the **Ink** theme. Paper and Ink share line breaks and use Inter with bold refrains. Advent and Contrast center the words in Source Serif 4.
 

@@ -78,6 +78,22 @@ pub struct Layout {
     pub body: Option<String>,
     pub fits: bool,
 }
+impl Page {
+    pub fn effective_mode(&self, profile: Profile) -> Mode {
+        if self.mode == Mode::Auto
+            && profile.scale_non_songs
+            && !self.song
+            && !self.card
+            && !self.boxes.is_empty()
+            && !matches!(self.design.as_str(), "poster" | "black")
+        {
+            Mode::Responsive
+        } else {
+            self.mode
+        }
+    }
+}
+
 impl Layout {
     pub fn body_lines(&self) -> impl Iterator<Item = &Line> {
         self.lines
@@ -98,14 +114,14 @@ impl Layout {
                 "Text exceeds the slide area"
             });
         }
-        if p.mode == Mode::Fixed {
+        if p.mode == Mode::Fixed || self.body_lines().next().is_none() {
             return None;
         }
-        if p.mode != Mode::Auto && self.body_lines().count() > profile.max {
+        if p.effective_mode(profile) != Mode::Auto && self.body_lines().count() > profile.max {
             return Some("Too many lines to keep together");
         }
         if self.size
-            < if p.mode == Mode::Auto {
+            < if p.effective_mode(profile) == Mode::Auto {
                 40.
             } else {
                 profile.minimum as f32 * 0.9
@@ -124,11 +140,7 @@ pub fn pages(p: &Page, theme: Theme, profile: Profile) -> Rc<Vec<Layout>> {
     if let Some(projected) = &p.projected {
         return projected.clone();
     }
-    let key = if theme == Theme::Ink && p.design.is_empty() {
-        Theme::Paper
-    } else {
-        theme
-    };
+    let key = theme.layout_key(p);
     let mut cache = p.layouts.borrow_mut();
     if let Some((_, _, pages)) = cache.iter().find(|(t, pr, _)| *t == key && *pr == profile) {
         return pages.clone();
@@ -625,15 +637,27 @@ fn flow(p: &Page, t: Theme, profile: Profile, size: f32) -> Option<Vec<Layout>> 
 }
 
 fn paginate(p: &Page, t: Theme, profile: Profile) -> Vec<Layout> {
+    let mode = p.effective_mode(profile);
     if crate::service::active(p, t) {
-        return vec![crate::service::measure(p, t)];
+        if mode != Mode::Responsive || !crate::service::has_design(p) {
+            return vec![crate::service::measure(p, t, None)];
+        }
+        let at = |n: usize| {
+            crate::service::measure(p, t, Some((n as f32 * 0.9, profile.minimum as f32 * 0.9)))
+        };
+        let full = at(profile.size);
+        if full.body_lines().count() <= profile.max {
+            return vec![full];
+        }
+        let size = largest_fitting_size(profile, |n| at(n).body_lines().count() <= profile.max);
+        return vec![at(size)];
     }
-    match p.mode {
+    match mode {
         Mode::Fixed => return vec![fixed(p, t)],
         Mode::Auto => return automatic(p, t),
         _ => {}
     }
-    let can_split = p.mode == Mode::Responsive && p.boxes.len() == 1 && !p.media && !p.card;
+    let can_split = mode == Mode::Responsive && p.boxes.len() == 1 && !p.media && !p.card;
     let at = |n: usize| measure(p, t, &p.boxes, n as f32 * 0.9, 1.);
     let acceptable = |l: &Layout| l.fits && l.body_lines().count() <= profile.max;
     let full = at(profile.size);
@@ -649,16 +673,7 @@ fn paginate(p: &Page, t: Theme, profile: Profile) -> Vec<Layout> {
     }
     // Parallel boxes and deliberate compositions must remain on the same page.
     // Prefer a readable overflow warning to silently dropping text or a translation.
-    let mut low = profile.minimum;
-    let mut high = profile.size;
-    while low < high {
-        let mid = (low + high).div_ceil(2);
-        if acceptable(&at(mid)) {
-            low = mid;
-        } else {
-            high = mid - 1;
-        }
-    }
+    let low = largest_fitting_size(profile, |n| acceptable(&at(n)));
     let mut layout = at(low);
     let mut scale = 1.;
     while !layout.fits && scale > 0.01 {
@@ -666,4 +681,18 @@ fn paginate(p: &Page, t: Theme, profile: Profile) -> Vec<Layout> {
         layout = measure(p, t, &p.boxes, low as f32 * 0.9, scale);
     }
     vec![layout]
+}
+
+fn largest_fitting_size(profile: Profile, fits: impl Fn(usize) -> bool) -> usize {
+    let mut low = profile.minimum;
+    let mut high = profile.size;
+    while low < high {
+        let mid = (low + high).div_ceil(2);
+        if fits(mid) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    low
 }

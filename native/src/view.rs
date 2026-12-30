@@ -113,7 +113,10 @@ fn menu_style() -> PopupMenuStyle {
         .font_size(14.)
 }
 
-fn theme_picker(current: Theme) -> El {
+fn theme_picker(s: &State) -> El {
+    let current = s.selected.theme;
+    let offer_service =
+        current == Theme::Service || s.deck().pages.iter().any(super::service::has_design);
     let name = current.name();
     control_frame("theme", &format!("Theme: {name}"))
         .has_popup(HasPopup::Menu)
@@ -123,9 +126,15 @@ fn theme_picker(current: Theme) -> El {
         .child(icon(&CHEVRON_DOWN, 14.).color(c(MUTED)))
         .on_press(move |_: &mut State, tx: &mut Tx| {
             let menu = PopupMenu::new()
-                .items(Theme::ALL.map(|theme| {
-                    PopupItem::new(theme.id(), theme.name()).checked(theme == current)
-                }))
+                .items(
+                    Theme::STANDARD
+                        .into_iter()
+                        .chain(offer_service.then_some(Theme::Service))
+                        .map(|theme| {
+                            PopupItem::new(theme.id(), theme.name()).checked(theme == current)
+                        })
+                        .collect::<Vec<_>>(),
+                )
                 .style(menu_style());
             tx.popup_menu(menu, "theme", |s: &mut State, picked, tx| {
                 if let Some(theme) = picked.and_then(Theme::parse) {
@@ -216,8 +225,8 @@ fn same_background(a: &Layer, b: &Layer) -> bool {
 fn line_color(layer: &Layer, line: &Line) -> Color {
     let t = layer.frame.theme;
     let authored = super::service::active(layer.page, t);
-    if authored && t == Theme::Ink && layer.page.design == "products" {
-        c(if line.minor {
+    if authored && t == Theme::Service && layer.page.design == "products" {
+        c(if (370.0..580.0).contains(&line.y) {
             0xb91c1c
         } else if line.y < 370. {
             0x174eaa
@@ -246,14 +255,14 @@ fn slide_background(s: &State, layer: &Layer, w: f32, slot: &str) -> El {
         )
     };
     if super::service::active(layer.page, t) {
-        super::service::background(s, root, layer.page, t, scale, slot)
+        super::service::background(s, root, layer.page, scale, slot)
     } else {
         match t {
             Theme::Paper => root.linear_gradient(
                 165f32.to_radians(),
                 [(0.32, Color::WHITE), (1., c(0xededed))],
             ),
-            Theme::Ink => root.linear_gradient(
+            Theme::Ink | Theme::Service => root.linear_gradient(
                 165f32.to_radians(),
                 [(0., c(0x141414)), (0.72, Color::BLACK)],
             ),
@@ -1380,7 +1389,7 @@ fn settings(s: &State, w: f32, h: f32) -> El {
         caption(p.name(), p),
         Profile::PRESETS
             .into_iter()
-            .map(|(name, pr)| (caption(name, pr), pr))
+            .map(|(name, pr)| (caption(name, pr), pr.with_scaling(p.scale_non_songs)))
             .collect(),
         p,
     );
@@ -1442,7 +1451,7 @@ fn settings(s: &State, w: f32, h: f32) -> El {
         })
         .build(&kit);
     // On tall, narrow screens keep the slide visible above the controls.
-    let (anchor, align) = if w < 940. && h >= (w - 20.) * 9. / 16. + 380. {
+    let (anchor, align) = if w < 940. && h >= (w - 20.) * 9. / 16. + 426. {
         ("preview", rune::Align::Center)
     } else {
         ("readability", rune::Align::Start)
@@ -1478,6 +1487,24 @@ fn settings(s: &State, w: f32, h: f32) -> El {
                 .child(label(format!("Text {}", percent(p.size)), 15., WHITE))
                 .child(label(format!("(Min {})", percent(p.minimum)), 15., MUTED)),
         );
+    panel = panel.child(
+        control_frame("scale-non-songs", "Scale non-song text")
+            .role("checkbox")
+            .checked(p.scale_non_songs)
+            .press_on_return()
+            .child(label("Scale non-song text", 14., WHITE))
+            .child(space())
+            .child(label(
+                if p.scale_non_songs { "On" } else { "Off" },
+                14.,
+                if p.scale_non_songs { GOLD } else { MUTED },
+            ))
+            .on_press(|s: &mut State, tx: &mut Tx| {
+                let profile = s.selected.profile;
+                s.readability(profile.with_scaling(!profile.scale_non_songs));
+                super::reveal(s, tx);
+            }),
+    );
     if s.save_failed {
         panel = panel.child(label("Unsaved", 13., GOLD));
     }
@@ -1488,7 +1515,7 @@ fn pickers(s: &State, compact: bool) -> El {
     row()
         .items_center()
         .gap(if compact { 6. } else { 10. })
-        .child(theme_picker(s.selected.theme))
+        .child(theme_picker(s))
         .child(readability_button(s))
         .child(transition_picker(s.transition, compact))
 }
@@ -1841,7 +1868,7 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
             .truncate(),
         );
     }
-    if p.media {
+    if p.missing_media(f.theme) {
         rail = rail.child(label("Original media omitted", 14., GOLD).key("media"))
     }
     if let Some(warning) = pages(p, f.theme, f.profile)[f.part].warning(p, f.profile) {
@@ -1950,7 +1977,7 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         .scroll(ScrollSpec::default());
 
     let mut notes = col().px(12.).gap(5.);
-    if p.media {
+    if p.missing_media(f.theme) {
         notes = notes.child(label("Original media omitted", 13., GOLD));
     }
     if let Some(warning) = pages(p, f.theme, f.profile)[f.part].warning(p, f.profile) {

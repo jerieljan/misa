@@ -42,7 +42,7 @@ pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
                             view::fit(p, rt.state.selected.theme, rt.state.selected.profile);
                         println!(
                             "{}",
-                            json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"media":p.media,"lines":lines,"bodyPx":size,"small":size<40.})
+                            json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"media":p.missing_media(rt.state.selected.theme),"lines":lines,"bodyPx":size,"small":size<40.})
                         );
                     }
                 }
@@ -109,12 +109,12 @@ fn certify(s: &State) {
     for deck in s.decks.iter().filter(|d| d.kind == "song") {
         for p in &deck.pages {
             for (preset, profile) in Profile::PRESETS {
-                for theme in Theme::ALL {
+                for theme in Theme::STANDARD {
                     let parts = pages(p, theme, profile);
                     let mut issues = std::collections::BTreeSet::new();
                     let mut rendered = vec![];
                     let mut metrics = vec![];
-                    if p.media {
+                    if p.missing_media(theme) {
                         issues.insert("Original media omitted");
                     }
                     if parts.len() > 1

@@ -5,9 +5,9 @@ use crate::{
     library::Page,
 };
 use rune::{Color, El, Pixels, SurfaceFit, el};
+use std::sync::OnceLock;
 #[cfg(not(target_arch = "wasm32"))]
 use std::{fs, io, path::Path};
-use std::sync::OnceLock;
 
 pub const ARTWORK_FILES: [&str; 4] = ["church.jpg", "chapel.jpg", "products.jpg", "poster.jpg"];
 static ARTWORK: OnceLock<[Vec<u8>; 4]> = OnceLock::new();
@@ -49,18 +49,20 @@ pub fn missing(design: &str) -> bool {
     }
 }
 
+pub fn has_design(p: &Page) -> bool {
+    p.mode == crate::layout::Mode::Auto && !matches!(p.design.as_str(), "" | "poster" | "black")
+}
+
 pub fn active(p: &Page, t: Theme) -> bool {
-    !p.design.is_empty()
-        && (matches!(t, Theme::Ink | Theme::Contrast)
-            || matches!(p.design.as_str(), "poster" | "black"))
+    (t == Theme::Service && has_design(p)) || matches!(p.design.as_str(), "poster" | "black")
 }
 
 // Fit each block in its own rectangle. Footer labels and responses never compete
 // for space, and long translations retain their authored page boundaries.
-pub fn measure(p: &Page, t: Theme) -> Layout {
+pub fn measure(p: &Page, t: Theme, sizing: Option<(f32, f32)>) -> Layout {
     let mut layout = Layout {
         lines: vec![],
-        size: 120.,
+        size: f32::MAX,
         body: None,
         fits: true,
     };
@@ -72,6 +74,15 @@ pub fn measure(p: &Page, t: Theme) -> Layout {
                      minor: bool| {
         if text.is_empty() {
             return;
+        }
+        if !minor && let Some((target, minimum)) = sizing {
+            // Scale from the largest body block, keeping smaller blocks readable.
+            let reference = match p.design.as_str() {
+                "welcome" | "dialogue" => 110.,
+                "products" if !art(2).is_empty() => 91.,
+                _ => size,
+            };
+            size = (target * (size / reference)).max(minimum);
         }
         loop {
             let line = Line {
@@ -139,7 +150,7 @@ pub fn measure(p: &Page, t: Theme) -> Layout {
             );
         }
         "prayer-title" => block(&p.body, [480., 60., 1040., 780.], 88., 680., 1., false),
-        "products" if art(2).is_empty() || t == Theme::Contrast => {
+        "products" if art(2).is_empty() => {
             block(&p.body, [95., 70., 1410., 760.], 90., 620., 0.5, false)
         }
         "poster" if art(3).is_empty() => {
@@ -147,7 +158,7 @@ pub fn measure(p: &Page, t: Theme) -> Layout {
         }
         "products" => {
             block(b(0), [832., 65., 710., 300.], 91., 730., 0.5, false);
-            block(b(1), [832., 370., 710., 200.], 83., 730., 0.5, true);
+            block(b(1), [832., 370., 710., 200.], 83., 730., 0.5, false);
             block(b(2), [832., 580., 710., 230.], 62., 570., 0.5, false);
         }
         "black" | "poster" => {}
@@ -166,6 +177,9 @@ pub fn measure(p: &Page, t: Theme) -> Layout {
         ),
     }
     block(&p.footer, [54., 760., 1492., 120.], 43., 650., 0., true);
+    if layout.size == f32::MAX {
+        layout.size = 120.;
+    }
     layout
 }
 
@@ -182,7 +196,7 @@ fn decode(bytes: &[u8]) -> Pixels {
     pixels
 }
 
-pub fn background(s: &State, root: El, p: &Page, t: Theme, k: f32, slot: &str) -> El {
+pub fn background(s: &State, root: El, p: &Page, k: f32, slot: &str) -> El {
     let photo = |root: El, i: usize, data: &'static [u8], [x, y, w, h]: [f32; 4]| {
         if data.is_empty() {
             return root;
@@ -199,17 +213,10 @@ pub fn background(s: &State, root: El, p: &Page, t: Theme, k: f32, slot: &str) -
     if p.design == "poster" {
         return photo(black, 3, art(3), [350., 0., 900., 900.]);
     }
-    if t == Theme::Contrast {
-        return black;
-    }
+
     match p.design.as_str() {
         "notice" => black.fill(Color::srgb(0x125451)),
-        "products" => photo(
-            black.fill(Color::WHITE),
-            2,
-            art(2),
-            [12., 110., 802., 680.],
-        ),
+        "products" => photo(black.fill(Color::WHITE), 2, art(2), [12., 110., 802., 680.]),
         "prayer-title" => photo(black, 1, art(1), [0., -150., 1600., 1200.]).child(
             el().absolute(0., 0.)
                 .size(1600. * k, 900. * k)

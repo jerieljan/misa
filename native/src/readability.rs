@@ -7,6 +7,8 @@ pub struct Profile {
     pub max: usize,
     pub size: usize,
     pub minimum: usize,
+    #[serde(default)]
+    pub scale_non_songs: bool,
 }
 
 impl Profile {
@@ -24,13 +26,21 @@ impl Profile {
             max,
             size,
             minimum,
+            scale_non_songs: false,
+        }
+    }
+
+    pub fn with_scaling(self, scale_non_songs: bool) -> Self {
+        Self {
+            scale_non_songs,
+            ..self
         }
     }
 
     pub fn name(self) -> &'static str {
         Self::PRESETS
             .into_iter()
-            .find(|(_, p)| *p == self)
+            .find(|(_, p)| p.with_scaling(self.scale_non_songs) == self)
             .map_or("Custom", |(name, _)| name)
     }
 

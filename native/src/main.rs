@@ -125,7 +125,7 @@ struct State {
     decks: Vec<Deck>,
     remote: Option<Deck>,
     art: [std::cell::OnceCell<Pixels>; 4],
-    backgrounds: [std::cell::OnceCell<Pixels>; Theme::ALL.len()],
+    backgrounds: [std::cell::OnceCell<Pixels>; Theme::STANDARD.len() + 1],
     selected: Frame,
     jump: Option<SlideJump>,
     settings_open: bool,
@@ -414,6 +414,15 @@ impl State {
         if profile == self.selected.profile {
             return;
         }
+        // Changing only the non-song preference must not restart a verse or freeze it.
+        let page = &self.deck().pages[self.selected.page];
+        let current = self.selected.profile;
+        if profile == current.with_scaling(profile.scale_non_songs)
+            && page.effective_mode(current) == page.effective_mode(profile)
+        {
+            self.selected.profile = profile;
+            return;
+        }
         self.select(Frame {
             profile,
             part: 0,
@@ -423,10 +432,8 @@ impl State {
     }
     fn theme(&mut self, theme: Theme) {
         if self.selected.theme != theme {
-            let part = if self.selected.theme.plain()
-                && theme.plain()
-                && self.deck().pages[self.selected.page].design.is_empty()
-            {
+            let page = &self.deck().pages[self.selected.page];
+            let part = if self.selected.theme.layout_key(page) == theme.layout_key(page) {
                 self.selected.part
             } else {
                 0
@@ -584,11 +591,9 @@ impl State {
         if let Some(saved) = self.service
             && self.deck().kind != "service"
         {
+            let page = &self.decks[saved.deck].pages[saved.page];
             let part = if self.selected.profile == saved.profile
-                && (self.selected.theme == saved.theme
-                    || (self.selected.theme.plain()
-                        && saved.theme.plain()
-                        && self.decks[saved.deck].pages[saved.page].design.is_empty()))
+                && self.selected.theme.layout_key(page) == saved.theme.layout_key(page)
             {
                 saved.part
             } else {
@@ -669,6 +674,7 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                     tx.focused(),
                     Some(
                         "readability"
+                            | "scale-non-songs"
                             | "profile"
                             | "preferred"
                             | "maximum"
