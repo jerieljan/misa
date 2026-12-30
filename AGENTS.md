@@ -4,6 +4,7 @@ Misa presents parish services and songs on a separate audience display. Keep pre
 
 ## Working in this repository
 
+- Follow the [contributor guide](CONTRIBUTING.md) for licensing, sample content, and library separation. Use Roman Catholic terminology for the default workflow and keep the engine independent of any tradition's texts and service order.
 - Follow the [setup guide](README.md) for the browser build and the [desktop guide](native/README.md) for Rust prerequisites. Use Bun for JavaScript dependencies and uv for Python tools.
 - Use the [sample library](examples/sample-library/README.md) for development. Pass `--data examples/sample-library` explicitly so local configuration cannot redirect a build to a parish library.
 - Keep parish material, local artwork, generated output and portable viewers out of Git. A portable viewer contains presenter notes and hidden slides.

@@ -2,9 +2,11 @@
 
 Misa runs in a browser or as a [native desktop app](native/README.md). Both use Rune for the presenter and audience views. The browser version runs on one computer or across a local network.
 
+Misa is designed around Roman Catholic workflows by default. Its presentation engine supports other communities through their own slide libraries.
+
 Edit the shared Rune views in [native/src/view.rs](native/src/view.rs), the browser integration in [native/src/web.rs](native/src/web.rs) and [web/](web/), and the public [sample library](examples/sample-library/README.md). The [original React presenter](live/) and [portable offline viewer](viewer/) remain available.
 
-[Documentation](docs/README.md) · [Adapt the authoring skill](docs/README.md#adapt-the-authoring-skill-for-your-community) · [Readability and certification](docs/READABILITY.md) · [Project foundations](docs/FOUNDATIONS.md) · [Authoring guide](docs/FORMAT.md) · [Sample library](examples/sample-library/README.md)
+[Documentation](docs/README.md) · [Adapt the authoring skill](docs/README.md#adapt-the-authoring-skill-for-your-community) · [Readability and certification](docs/READABILITY.md) · [Project foundations](docs/FOUNDATIONS.md) · [Authoring guide](docs/FORMAT.md) · [Sample library](examples/sample-library/README.md) · [Contributing](CONTRIBUTING.md)
 
 Start with the foundations guide to learn how to keep variations independent, how the viewer handles slide breaks and what to check before retiring an original deck.
 
