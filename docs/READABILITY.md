@@ -13,7 +13,7 @@ Open a familiar song, select **Aa** beside the theme, and choose a preset. Start
 
 The percentages refer to slide height. A short line stays at the preferred size. Misa counts visible lyric lines after wrapping. Blank lines, titles and credits use space but do not count toward the limit. Olive, Ember, Vigil and Parol reserve space along one side, so long lines can wrap sooner. Adoration allows wider lines but reserves space above the text. Spring keeps quiet water bands along the bottom edge. Lent centers lyrics in a narrow column. Marian aligns them to the right. Missal starts at the top left inside a double frame. Gaudete has the least vertical space, so expect more page turns. A six-line stanza can become two three-line pages with a four-line limit.
 
-**Scale non-song text** is off by default. Turn it on to apply the same size and line settings to ordinary prayers, readings and announcements. A single text box can then span several parts. In the Service theme, designed slides keep their original page boundaries and fit the main text inside each region. Banners and footers keep their own sizes. Check warnings for text below the minimum or above the line limit. Switching presets keeps the toggle setting.
+**Scale non-song text** is off by default. Turn it on to apply the same size and line settings to ordinary prayers, readings and announcements. A single text box can then span several parts. In the Custom theme, designed slides keep their original page boundaries and fit the main text inside each region. Banners and footers keep their own sizes. Check warnings for text below the minimum or above the line limit. Switching presets keeps the toggle setting.
 
 On lyric slides, the small song title stays at the bottom even when the number of lines changes. Misa reserves room for it before choosing page turns. Standalone title cards and fixed slides keep their own layouts.
 
@@ -56,6 +56,6 @@ bun run certify --approve SONG-ID --reviewer "Reviewer name"
 
 The command refuses failed versions and wholly fixed decks. After you resolve a concern, approval removes that version from the editorial queue (`library/readability-holds.json`). Commit the queue and approval record (`library/readability-approvals.json`) with the reviewed changes.
 
-Each decision identifies the reviewer and the exact compiled version, rendering inputs and measured results. Changes to those inputs expire approvals. Open concerns remain visible with the previous version's slide numbers until a reviewer resolves them. The `--check` exit code covers automated failures and expired approvals. Editorial follow-up alone does not fail it.
+Each decision identifies the reviewer and the exact compiled version, rendering inputs and measured results. Changes to those inputs expire approvals. The Markdown queue lists current automated failures and editorial concerns that match the current version. The full JSON audit and `--inspect` retain expired approvals and earlier concerns with their original slide numbers. A song missing from the queue may still need editorial approval. The `--check` exit code covers automated failures and expired approvals. Editorial follow-up alone does not fail it.
 
 For a mixed deck, the report lists fixed slides separately. Review these visually, since the responsive line limit does not apply to them.

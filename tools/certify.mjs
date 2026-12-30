@@ -74,7 +74,8 @@ for (const line of output.trim().split('\n').filter(Boolean)) {
 
 const themeCount = 14
 const presetCount = 4
-const results = songs.map(({ id, source, slides, file }) => {
+const findings = []
+const results = songs.map(({ id, title, source, slides, file }) => {
   const deckPath = join(paths.outDir, file)
   const rows = records.get(id)
   const combinations = new Set(rows.map((r) => [r.slide, r.theme, r.preset].join('/')))
@@ -137,11 +138,17 @@ const results = songs.map(({ id, source, slides, file }) => {
   }
   const approved = approvals[id]?.fingerprint === fingerprint
   const hold = holds[id]
+  const current = [...details]
   if (hold && !approved) {
     const label = hold.slides.length === 1 ? 'Slide' : 'Slides'
-    const previous = hold.fingerprint === fingerprint ? '' : ' (previous version)'
-    details.push(label + ' ' + hold.slides.join(', ') + previous + ' — ' + hold.reason)
+    const matches = hold.fingerprint === fingerprint
+    const location = label + ' ' + hold.slides.join(', ')
+    const note = location + (matches ? '' : ' (previous version)') + ' — ' + hold.reason
+    details.push(note)
+    if (matches) current.push(note)
   }
+  if (current.length)
+    findings.push({ title, source, details: current, status: problems.size ? 'Needs review' : 'Editorial follow-up' })
   if (!approved && stale) details.push('Review expired')
   if (fixed.size) details.push('Fixed slides (' + [...fixed].join(', ') + ')')
   const status = problems.size
@@ -171,17 +178,20 @@ const presentationsRel = relative(paths.outDir, paths.presentationsDir).replaceA
 const report = [
   '# Song readability',
   '',
-  summary,
+  `Checked ${results.length} song versions across ${themeCount} themes and ${presetCount} presets, including hidden slides.`,
   '',
-  `Checks include hidden slides, ${themeCount} themes and ${presetCount} presets. Editorial follow-up means the layout passed but a reviewer raised a concern. ` +
-    'Open the source to inspect a finding.',
+  findings.length
+    ? 'Only current layout issues and editorial concerns are listed. Numbers refer to slides in the linked source.'
+    : 'No current layout issues or editorial concerns.',
   '',
 ]
-for (const [status, count] of counts) {
-  if (!count) continue
-  report.push('## ' + status, '')
-  for (const song of results.filter((r) => r.status === status)) {
-    const link = '[' + song.id + '](' + encodeURI(presentationsRel + '/' + song.source) + ')'
+for (const status of ['Needs review', 'Editorial follow-up']) {
+  const entries = findings.filter((song) => song.status === status)
+  if (!entries.length) continue
+  report.push(`## ${status} (${entries.length})`, '')
+  for (const song of entries) {
+    const title = song.title.replaceAll('[', '\\[').replaceAll(']', '\\]')
+    const link = '[' + title + '](<' + encodeURI(presentationsRel + '/' + song.source) + '>)'
     report.push('- ' + [link, ...song.details].join(' · '))
   }
   report.push('')

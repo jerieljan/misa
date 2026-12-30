@@ -110,7 +110,7 @@ Media paths still point into the original archive identified by the import catal
 
 ## Choose a layout
 
-Rune treats ordinary song lyrics as responsive. For other slides, presenters can enable **Aa → Scale non-song text** to make ordinary body text responsive. The **Service** theme fits this text inside the design’s original regions and keeps the slide together. Explicit layout modes take priority over the toggle and custom text designs. Set `defaults.layout` in the header or use a slide cue to override it.
+Rune treats ordinary song lyrics as responsive. For other slides, presenters can enable **Aa → Scale non-song text** to make ordinary body text responsive. The **Custom** theme fits this text inside the design’s original regions and keeps the slide together. Explicit layout modes take priority over the toggle and custom text designs. Set `defaults.layout` in the header or use a slide cue to override it.
 
 | Layout | Use |
 | --- | --- |

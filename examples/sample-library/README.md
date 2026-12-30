@@ -4,7 +4,7 @@ Use these examples to rehearse switching between a gathering, recurring response
 
 ## Try the two services
 
-In the browser or desktop presenter, select **Service** to see the service designs. Try this sequence in preview.
+In the browser or desktop presenter, select **Custom** on a designed slide to see the service designs. Try this sequence in preview.
 
 1. Open [Community Gathering](presentations/service/mass/index.md). Expand **Gathering Program** and select **Celebration**.
 2. Click the presentation title and choose [Rehearsal Responses](presentations/service/new-roman-missal/index.md). Under **Opening**, advance from **Greeting** to **Check-in**.

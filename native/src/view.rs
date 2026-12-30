@@ -115,27 +115,33 @@ fn menu_style() -> PopupMenuStyle {
 
 fn theme_picker(s: &State) -> El {
     let current = s.selected.theme;
-    let offer_service =
-        current == Theme::Service || s.deck().pages.iter().any(super::service::has_design);
+    let custom = Theme::Service;
+    let available = super::service::has_design(&s.deck().pages[s.selected.page]);
     let name = current.name();
-    control_frame("theme", &format!("Theme: {name}"))
+    let mut picker = control_frame("theme", &format!("Theme: {name}"))
         .has_popup(HasPopup::Menu)
         .press_on_return()
-        .gap(6.)
+        .gap(6.);
+    if current == custom {
+        picker = picker.child(icon(&CUSTOM_ICON, 14.).color(c(GOLD)));
+    }
+    picker
         .child(label(name, 14., WHITE))
         .child(icon(&CHEVRON_DOWN, 14.).color(c(MUTED)))
         .on_press(move |_: &mut State, tx: &mut Tx| {
-            let menu = PopupMenu::new()
-                .items(
-                    Theme::STANDARD
-                        .into_iter()
-                        .chain(offer_service.then_some(Theme::Service))
-                        .map(|theme| {
-                            PopupItem::new(theme.id(), theme.name()).checked(theme == current)
-                        })
-                        .collect::<Vec<_>>(),
-                )
-                .style(menu_style());
+            let mut menu = PopupMenu::new().style(menu_style());
+            if available {
+                // Rune only draws SF Symbols in native macOS menus.
+                #[cfg(target_os = "macos")]
+                let item = PopupItem::new(custom.id(), custom.name()).symbol("sparkles");
+                #[cfg(not(target_os = "macos"))]
+                let item = PopupItem::new(custom.id(), format!("✦  {}", custom.name()));
+                menu = menu.item(item.checked(current == custom)).separator();
+            }
+            let menu =
+                menu.items(Theme::STANDARD.map(|theme| {
+                    PopupItem::new(theme.id(), theme.name()).checked(theme == current)
+                }));
             tx.popup_menu(menu, "theme", |s: &mut State, picked, tx| {
                 if let Some(theme) = picked.and_then(Theme::parse) {
                     s.theme(theme);
@@ -739,6 +745,11 @@ const ALL_ICON: Icon = Icon {
     view: 24.,
     body: r#"<path d="M4 5h16M4 12h16M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>"#,
 };
+const CUSTOM_ICON: Icon = Icon {
+    name: "custom-design",
+    view: 24.,
+    body: r#"<path d="M10 3Q11 12 20 13Q11 14 10 23Q9 14 0 13Q9 12 10 3ZM19 0Q19.5 4.5 24 5Q19.5 5.5 19 10Q18.5 5.5 14 5Q18.5 4.5 19 0Z" fill="currentColor"/>"#,
+};
 const CHEVRON_DOWN: Icon = Icon {
     name: "theme-chevron",
     view: 24.,
@@ -1150,6 +1161,7 @@ fn library_preview(s: &State, cx: &Cx<State>, deck: usize, page: usize, width: f
         deck,
         page,
         part: 0,
+        theme: s.preferred_theme.for_page(&s.decks[deck].pages[page]),
         ..s.selected
     };
     let mut detail = col()
@@ -1810,6 +1822,7 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
                         s,
                         Frame {
                             page: i,
+                            theme: s.preferred_theme.for_page(page),
                             part: if i == f.page { f.part } else { 0 },
                             ..f
                         },
@@ -1882,7 +1895,7 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
     let mut next = col().gap(7.).child(label("Up next", 16., GOLD));
     if let Some((i, part)) = s.adjacent(1) {
         let page = &deck.pages[i];
-        let layouts = pages(page, f.theme, f.profile);
+        let layouts = pages(page, s.preferred_theme.for_page(page), f.profile);
         let excerpt = layouts[part]
             .body
             .as_deref()
@@ -1935,10 +1948,12 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
             .child(library_back())
             .child(label("Library", 17., GOLD).grow(1.))
     } else {
-        header
-            .child(library_button())
-            .child(brand(21.))
-            .child(presentation_title(s, 16.))
+        let mut header = header.child(library_button());
+        // Reserve room for the presentation title beside the theme picker.
+        if w >= 440. {
+            header = header.child(brand(21.));
+        }
+        header.child(presentation_title(s, 16.))
     };
     let separate_pickers = w < 530.;
     let header = if separate_pickers && !browsing {

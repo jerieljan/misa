@@ -54,7 +54,7 @@ impl Theme {
         match self {
             Self::Paper => "Paper",
             Self::Ink => "Ink",
-            Self::Service => "Service",
+            Self::Service => "Custom",
             Self::Advent => "Advent",
             Self::Contrast => "Contrast",
             Self::Olive => "Olive",
@@ -90,6 +90,7 @@ impl Theme {
     }
     pub fn parse(id: &str) -> Option<Self> {
         let id = match id {
+            "custom" => "service",
             "vine" => "olive",
             "paschal" => "adoration",
             "allo" => "spring",
@@ -100,6 +101,14 @@ impl Theme {
             .chain([Self::Service])
             .find(|t| t.id() == id)
     }
+    pub fn for_page(self, page: &Page) -> Self {
+        if self == Self::Service && !crate::service::has_design(page) {
+            Self::Ink
+        } else {
+            self
+        }
+    }
+
     pub fn plain(self) -> bool {
         matches!(self, Self::Paper | Self::Ink | Self::Service)
     }

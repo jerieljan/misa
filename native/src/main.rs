@@ -126,6 +126,8 @@ struct State {
     remote: Option<Deck>,
     art: [std::cell::OnceCell<Pixels>; 4],
     backgrounds: [std::cell::OnceCell<Pixels>; Theme::STANDARD.len() + 1],
+    // Keep the operator’s choice across slides that temporarily fall back to Ink.
+    preferred_theme: Theme,
     selected: Frame,
     jump: Option<SlideJump>,
     settings_open: bool,
@@ -207,13 +209,14 @@ impl State {
             state.positions[deck]
         };
         if let Ok(name) = env::var("MISA_THEME") {
-            state.selected.theme = Theme::parse(&name).expect("Unknown MISA_THEME")
+            state.preferred_theme = Theme::parse(&name).expect("Unknown MISA_THEME")
         } else if let Some(name) = config.desktop_theme {
-            state.selected.theme = Theme::parse(&name)
+            state.preferred_theme = Theme::parse(&name)
                 .unwrap_or_else(|| panic!("Unknown desktop_theme in config.jsonc: {name}"));
         }
         state.selected.deck = deck;
         state.selected.page = page;
+        state.selected.theme = state.preferred_theme.for_page(&decks[deck].pages[page]);
         state
     }
     fn from_decks(decks: Vec<Deck>) -> Self {
@@ -236,6 +239,7 @@ impl State {
             remote: None,
             art: Default::default(),
             backgrounds: Default::default(),
+            preferred_theme: selected.theme,
             selected,
             settings_open: false,
             save_failed: false,
@@ -273,7 +277,10 @@ impl State {
     fn pending_jump(&self, now: i64) -> Option<&SlideJump> {
         self.jump.as_ref().filter(|jump| now < jump.expires_ms)
     }
-    fn select(&mut self, frame: Frame) {
+    fn select(&mut self, mut frame: Frame) {
+        frame.theme = self
+            .preferred_theme
+            .for_page(&self.decks[frame.deck].pages[frame.page]);
         self.jump = None;
         if frame == self.selected {
             return;
@@ -431,8 +438,10 @@ impl State {
         self.follow_or_freeze();
     }
     fn theme(&mut self, theme: Theme) {
+        self.preferred_theme = theme;
+        let page = &self.deck().pages[self.selected.page];
+        let theme = theme.for_page(page);
         if self.selected.theme != theme {
-            let page = &self.deck().pages[self.selected.page];
             let part = if self.selected.theme.layout_key(page) == theme.layout_key(page) {
                 self.selected.part
             } else {
@@ -476,7 +485,13 @@ impl State {
         Some((
             i,
             if delta < 0 {
-                layout::pages(&d.pages[i], f.theme, f.profile).len() - 1
+                layout::pages(
+                    &d.pages[i],
+                    self.preferred_theme.for_page(&d.pages[i]),
+                    f.profile,
+                )
+                .len()
+                    - 1
             } else {
                 0
             },
@@ -593,7 +608,8 @@ impl State {
         {
             let page = &self.decks[saved.deck].pages[saved.page];
             let part = if self.selected.profile == saved.profile
-                && self.selected.theme.layout_key(page) == saved.theme.layout_key(page)
+                && self.preferred_theme.for_page(page).layout_key(page)
+                    == saved.theme.layout_key(page)
             {
                 saved.part
             } else {

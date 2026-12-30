@@ -38,11 +38,11 @@ pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
             "audit" => {
                 for deck in &rt.state.decks {
                     for p in &deck.pages {
-                        let (size, lines) =
-                            view::fit(p, rt.state.selected.theme, rt.state.selected.profile);
+                        let theme = rt.state.preferred_theme.for_page(p);
+                        let (size, lines) = view::fit(p, theme, rt.state.selected.profile);
                         println!(
                             "{}",
-                            json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"media":p.missing_media(rt.state.selected.theme),"lines":lines,"bodyPx":size,"small":size<40.})
+                            json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"media":p.missing_media(theme),"lines":lines,"bodyPx":size,"small":size<40.})
                         );
                     }
                 }
