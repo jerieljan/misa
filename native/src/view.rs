@@ -239,6 +239,8 @@ fn line_color(layer: &Layer, line: &Line) -> Color {
         } else {
             0x151515
         })
+    } else if authored && super::service::dark_banner_text(layer.page, line) {
+        Color::BLACK
     } else if authored {
         Color::WHITE
     } else {
@@ -389,16 +391,18 @@ fn draw_lines(
         } else if line.x.is_none() && area.horizontal == 1. {
             band = band.justify_end()
         }
-        screen = screen.child(
-            band.child(
+        let font = line
+            .style(t, scale * (size / line.size))
+            .lh(size * 1.1 * scale);
+        if layer.page.design == "readings" && !line.minor && super::service::active(layer.page, t) {
+            band = band.child(
                 text(line.value.clone())
-                    .font(
-                        line.style(t, scale * (size / line.size))
-                            .lh(size * 1.1 * scale),
-                    )
-                    .color(color),
-            ),
-        );
+                    .font(font)
+                    .absolute(3. * scale, 5. * scale)
+                    .color(Color::BLACK.alpha(0.85 * line_alpha)),
+            );
+        }
+        screen = screen.child(band.child(text(line.value.clone()).font(font).color(color)));
     }
     screen
 }

@@ -107,7 +107,11 @@ pub fn measure(p: &Page, t: Theme, sizing: Option<(f32, f32)>) -> Layout {
                     layout.lines.push(Line {
                         value: value.into(),
                         x: Some(x + (w - width) * align),
-                        y: y + (h - height) / 2. + i as f32 * leading,
+                        y: y + if p.design == "readings" && !minor {
+                            0.
+                        } else {
+                            (h - height) / 2.
+                        } + i as f32 * leading,
                         ..line
                     });
                 }
@@ -122,15 +126,22 @@ pub fn measure(p: &Page, t: Theme, sizing: Option<(f32, f32)>) -> Layout {
             block(b(0), [80., 140., 1440., 270.], 82., 420., 0.5, false);
             block(b(1), [70., 414., 1460., 280.], 110., 620., 0.5, false);
         }
-        "celebration" => block(
-            &p.body.to_uppercase(),
-            [170., 592., 1360., 235.],
-            104.,
-            720.,
-            1.,
-            false,
-        ),
-        "response" | "readings" | "acclamation" => {
+        "celebration" | "readings" => {
+            let readings = p.design == "readings";
+            if readings {
+                block(b(0), [80., 46., 1460., 500.], 92., 540., 1., false);
+            }
+            let title = if readings { b(1) } else { &p.body };
+            block(
+                &title.to_uppercase(),
+                [170., 592., 1360., 235.],
+                104.,
+                720.,
+                1.,
+                readings,
+            );
+        }
+        "response" | "acclamation" => {
             let label = usize::from(p.design != "response");
             block(
                 b(1 - label),
@@ -196,6 +207,19 @@ fn decode(bytes: &[u8]) -> Pixels {
     pixels
 }
 
+fn accent(p: &Page) -> u32 {
+    u32::from_str_radix(p.accent.trim_start_matches('#'), 16).unwrap_or(0x8433c9)
+}
+
+pub fn dark_banner_text(p: &Page, line: &Line) -> bool {
+    let banner = match p.design.as_str() {
+        "celebration" => true,
+        "readings" | "response" | "acclamation" => line.minor,
+        _ => false,
+    };
+    banner && accent(p) == 0xffffff
+}
+
 pub fn background(s: &State, root: El, p: &Page, k: f32, slot: &str) -> El {
     let photo = |root: El, i: usize, data: &'static [u8], [x, y, w, h]: [f32; 4]| {
         if data.is_empty() {
@@ -224,18 +248,17 @@ pub fn background(s: &State, root: El, p: &Page, k: f32, slot: &str) -> El {
                 .opacity(0.48),
         ),
         "welcome" | "celebration" | "response" | "readings" | "acclamation" => {
-            let title = p.design == "celebration";
+            let title = matches!(p.design.as_str(), "celebration" | "readings");
             let screen = photo(black, 0, art(0), [0., 0., 1600., 900.]).child(
                 el().absolute(0., 0.)
                     .size(1600. * k, 900. * k)
                     .fill(Color::BLACK)
-                    .opacity(if title { 0.12 } else { 0.58 }),
+                    .opacity(if title { 0.20 } else { 0.58 }),
             );
             if p.design == "welcome" {
                 return screen;
             }
-            let accent =
-                u32::from_str_radix(p.accent.trim_start_matches('#'), 16).unwrap_or(0x8433c9);
+            let accent = accent(p);
             let (x, y, h) = if title {
                 (132., 584., 252.)
             } else {
