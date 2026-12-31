@@ -18,6 +18,12 @@ extern "C" {
     fn artwork(name: &str) -> Vec<u8>;
     #[wasm_bindgen(js_namespace = misa)]
     fn send(frame: &str);
+    #[wasm_bindgen(js_namespace = misa, js_name = canOpenSource)]
+    pub fn can_open_source() -> bool;
+    #[wasm_bindgen(js_namespace = misa)]
+    fn edit(id: &str, page: usize, source: bool);
+    #[wasm_bindgen(js_namespace = misa)]
+    pub fn edited(id: &str, page: usize) -> bool;
     #[wasm_bindgen(js_namespace = misa, js_name = openDisplay)]
     pub fn open_display();
 }
@@ -57,6 +63,12 @@ pub fn run() {
 fn parse(data: &str) -> Vec<Deck> {
     let values: Vec<Value> = serde_json::from_str(data).expect("Invalid Misa library");
     library::parse(values)
+}
+
+pub fn begin_edit(s: &mut State, source: bool) {
+    s.freeze();
+    s.jump = None;
+    edit(&s.deck().id, s.selected.page, source);
 }
 
 pub fn publish(s: &State) {
@@ -102,6 +114,18 @@ pub fn receive(event: &str, data: String) {
                     Some(deck),
                     effect,
                 );
+            }
+            "source" if s.search.is_none() && !s.settings_open => begin_edit(s, true),
+            "edited" => {
+                if let Some(deck) = parse(&data).pop()
+                    && deck.id == s.deck().id
+                    && deck.pages.len() == s.deck().pages.len()
+                {
+                    s.freeze();
+                    s.preview_outgoing = None;
+                    s.selected.part = 0;
+                    s.decks[s.selected.deck] = deck;
+                }
             }
             "library" => {
                 let decks = parse(&data);
@@ -155,6 +179,7 @@ pub fn receive(event: &str, data: String) {
                 }
                 next.art = std::mem::take(&mut s.art);
                 next.transition = s.transition;
+                next.preferred_theme = s.preferred_theme;
                 next.backgrounds = std::mem::take(&mut s.backgrounds);
                 next.remote = s.remote.take();
                 next.live = s.live;

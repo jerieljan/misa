@@ -1,4 +1,4 @@
-// Rune owns the UI. The host handles browser permissions and the LAN session.
+import { load, edited, quickEdit, sourceKey } from './edit.js'
 const display = /^\/display\/?$/.test(location.pathname)
 const notice = document.querySelector('#notice')
 const status = document.querySelector('#status')
@@ -7,6 +7,30 @@ let connection = 0
 let online = false
 let sending = false
 let queued
+let timer
+function noticeForEdit(message) {
+  clearTimeout(timer)
+  status.textContent = message
+  timer = setTimeout(() => {
+    if (status.textContent === message) status.textContent = ''
+  }, 5500)
+}
+
+async function edit(id, page, source) {
+  if (!source) {
+    quickEdit(id, page, deck => receive('edited', JSON.stringify([deck])))
+    return
+  }
+  try {
+    const response = await fetch('/api/edit-source', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: sourceKey(id, page), revision }),
+    })
+    if (!response.ok) throw Error()
+  } catch {
+    noticeForEdit('Could not open Markdown. Check the file and its default app.')
+  }
+}
 
 async function library() {
   const response = await fetch('/api/library')
@@ -64,14 +88,18 @@ function connect() {
   events.addEventListener('status', async event => {
     const state = JSON.parse(event.data)
     receive('displays', String(state.displays))
-    status.textContent = state.failed ? 'Library build failed. Using the previous library.' : ''
+    status.textContent = state.failed ? 'Using the previous library. ' + (state.buildError || 'Library build failed.') : ''
     if (state.revision !== revision) {
       const request = ++refresh
       try {
         const next = await library()
         if (request === refresh && next.revision >= state.revision && next.revision !== revision) {
-          receive('library', next.data)
+          const updated = load(next.data)
+          receive('library', updated.data)
           revision = next.revision
+          if (!state.failed) noticeForEdit(updated.dropped
+            ? 'Changes loaded. Quick edits on changed or moved slides were cleared.'
+            : 'Changes loaded in preview.')
         }
       } catch {
         status.textContent = 'Library refresh failed. Reload the presenter to retry.'
@@ -163,7 +191,7 @@ async function start() {
       if (!response.ok) throw Error('Pairing failed. Use the phone presenter link from the current server.')
     }
     const initial = await library()
-    catalog = initial.data
+    catalog = load(initial.data).data
     revision = initial.revision
   }
   const [art, renderer] = await Promise.all([artworkPromise, rendererPromise])
@@ -184,10 +212,22 @@ async function start() {
     catalog: () => { const data = catalog; catalog = undefined; return data },
     artwork: name => art.get(name) || new Uint8Array(0),
     send,
+    edit, edited,
+    canOpenSource: () => !display && ['127.0.0.1', 'localhost'].includes(location.hostname),
     openDisplay: () => window.open('/display', 'misa-display'),
   }
   const runtime = await import(renderer.cpu ? '/misa-cpu.js' : '/misa.js')
   receive = runtime.receive
+  if (window.misa.canOpenSource()) {
+    window.addEventListener('keydown', event => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&
+          event.key.toLowerCase() === 'e') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (!event.repeat) receive('source', '')
+      }
+    }, true)
+  }
   await runtime.default()
   document.title = display ? 'Misa · Audience' : 'Misa'
   notice.textContent = ''

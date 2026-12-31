@@ -2,9 +2,9 @@ import { createServer, type ServerResponse } from 'node:http'
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, watch } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath, stat } from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { Effect } from 'effect'
 import qrcode from 'qrcode-generator'
@@ -38,16 +38,19 @@ let frame = 'null'
 let catalog = ''
 let revision = 0
 let failed = false
+let buildError = ''
+let sources = new Map<string, string>()
 
 function sendStatus() {
   const displays = [...clients.values()].filter(Boolean).length
   for (const [client, display] of clients) {
     if (!display)
-      client.write(`event: status\ndata: ${JSON.stringify({ displays, revision, failed })}\n\n`)
+      client.write(`event: status\ndata: ${JSON.stringify({ displays, revision, failed, buildError })}\n\n`)
   }
 }
 
 const compile = Effect.gen(function* () {
+  buildError = ''
   yield* Effect.tryPromise(() =>
     promisify(execFile)('uv', [
       'run',
@@ -57,10 +60,24 @@ const compile = Effect.gen(function* () {
       paths.presentationsDir,
       '--out',
       paths.outDir,
-    ]),
+    ]).catch(error => {
+      const message = String(error.stderr ?? '').split('ValueError: ').at(-1) ?? ''
+      buildError = message.replaceAll(paths.presentationsDir + sep, '').trim().slice(0, 450)
+      throw error
+    }),
   )
-  const decks = yield* Effect.tryPromise(() => loadDecks(paths))
+  const files = new Map<string, string>()
+  const decks = yield* Effect.tryPromise(() => loadDecks(paths, files))
   if (!decks.length) throw Error('No presentations found')
+  const next = new Map<string, string>()
+  for (const deck of decks) {
+    const file = join(paths.presentationsDir, files.get(deck.id)!)
+    if (deck.format === 'collection/1') {
+      for (const section of deck.sections)
+        next.set(deck.id + '/' + section.id, join(dirname(file), 'sections', section.id + '.md'))
+    } else next.set(deck.id, file)
+  }
+  sources = next
   catalog = JSON.stringify(decks)
   revision++
   failed = false
@@ -161,12 +178,13 @@ server.on('request', async (req, res) => {
     return
   }
   if (
-    path !== '/api/frame' ||
-    req.method !== 'PUT' ||
+    (path !== '/api/frame' && path !== '/api/edit-source') ||
+    req.method !== (path === '/api/edit-source' ? 'POST' : 'PUT') ||
     !sameOrigin ||
     req.headers['content-type'] !== 'application/json'
   )
     return res.writeHead(403).end()
+  if (path === '/api/edit-source' && !local) return res.writeHead(403).end()
   try {
     let body = ''
     req.setEncoding('utf8')
@@ -175,6 +193,22 @@ server.on('request', async (req, res) => {
       if (body.length > 256000) return res.writeHead(413).end()
     }
     const value = JSON.parse(body)
+    if (path === '/api/edit-source') {
+      if (value?.revision !== revision) return res.writeHead(409).end()
+      const file = sources.get(value.key)
+      if (!file) return res.writeHead(404).end()
+      const opened = await Effect.runPromise(Effect.tryPromise(async () => {
+        const root = await realpath(paths.presentationsDir)
+        const target = await realpath(file)
+        if (!target.startsWith(root + sep) || !target.endsWith('.md') || !(await stat(target)).isFile())
+          return false
+        if (process.platform === 'win32')
+          await promisify(execFile)('explorer.exe', [target])
+        else await promisify(execFile)(process.platform === 'darwin' ? 'open' : 'xdg-open', [target])
+        return true
+      }).pipe(Effect.catch(() => Effect.succeed(false))))
+      return res.writeHead(opened ? 204 : 422).end()
+    }
     if (value?.black === true && typeof value.transition === 'string') {
       frame = JSON.stringify({ black: true, transition: value.transition })
     } else {

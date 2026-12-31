@@ -10,10 +10,37 @@
   #notice:empty{display:none}
   #status{position:fixed;bottom:0;right:0;z-index:5;pointer-events:none;background:#192c30;color:#ffcd66;font-size:13px;box-shadow:0 3px 10px #0006;border-radius:6px 0 0;padding:5px 12px}
   #status:empty{display:none}
+  #status{max-width:min(90vw,560px);overflow-wrap:anywhere}
+  dialog{width:min(540px,85vw);background:#192c30;color:inherit;border:1px solid #506e71;border-radius:14px;padding:22px;color-scheme:dark}
+  dialog::backdrop{background:#000a}
+  h2{font-size:20px;margin:0}
+  p,label{font-size:14px;color:#b3c8c6}
+  fieldset{padding:0;border:0;margin:0;min-width:0}
+  textarea{display:block;box-sizing:border-box;width:100%;margin:5px 0 14px;background:#101c20;border:1px solid #506e71;color:inherit;font:17px/1.45 system-ui;padding:10px;border-radius:6px;resize:vertical}
+  output{color:#ffcd66}
+  footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:end;margin-top:8px}
+  button{background:#294145;color:inherit;font:500 14px system-ui;padding:10px 14px;border:0;border-radius:7px;cursor:pointer}
+  button:hover{background:#365458}
+  #restore{margin-right:auto}
+  #apply{background:#ffcd66;color:#101c20}
+  button:disabled{opacity:.5}
 </style>
 <body>
 <div id="notice" role="alert"></div>
 <div id="status" role="status"></div>
+<dialog id="edit" aria-labelledby="slide">
+  <form>
+    <h2 id="slide"></h2>
+    <p>Changes stay in this tab until reload. Review the preview before going live.</p>
+    <fieldset></fieldset>
+    <output></output>
+    <footer>
+      <button type="button" id="restore">Restore original</button>
+      <button type="button" id="cancel">Cancel</button>
+      <button id="apply">Apply to preview</button>
+    </footer>
+  </form>
+</dialog>
 <script type="module" src="/session.js"></script>
 </body>
 </html>

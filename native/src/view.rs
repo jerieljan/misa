@@ -1728,6 +1728,35 @@ fn outline(s: &State, mut timeline: El) -> El {
     timeline
 }
 
+#[cfg(target_arch = "wasm32")]
+fn edit_controls(s: &State) -> El {
+    let mut actions = row().items_center().gap(6.);
+    if !s.deck().pages[s.selected.page].boxes.is_empty() {
+        let edited = super::web::edited(&s.deck().id, s.selected.page);
+        actions = actions.child(
+            button(
+                "quick-edit",
+                if edited {
+                    "Quick edit •"
+                } else {
+                    "Quick edit"
+                },
+                |s| super::web::begin_edit(s, false),
+            )
+            .help("Edit text in this tab only (E)"),
+        );
+    }
+    if super::web::can_open_source() {
+        actions = actions.child(
+            button("edit-source", "Edit source", |s| {
+                super::web::begin_edit(s, true)
+            })
+            .help("Open Markdown in the default app (Cmd/Ctrl+E)"),
+        );
+    }
+    actions
+}
+
 fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
     let f = s.selected;
     let deck = s.deck();
@@ -1782,12 +1811,19 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
             ),
         );
     timeline = outline(s, timeline);
+    let section = label(&p.section, 14., GOLD).truncate();
+    #[cfg(target_arch = "wasm32")]
+    let section = row()
+        .items_center()
+        .gap(6.)
+        .child(section.min_w(0.).grow(1.))
+        .child(edit_controls(s));
     let mut center = col().w(mid).h_full().gap(12.).py(18.).child(
         col().grow(1.).center().child(
             col()
                 .w(sw)
                 .gap(10.)
-                .child(label(&p.section, 14., GOLD).truncate())
+                .child(section)
                 .child(preview(s, cx, sw))
                 .child(paging(s, cx, sw)),
         ),
@@ -1992,6 +2028,10 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         .scroll(ScrollSpec::default());
 
     let mut notes = col().px(12.).gap(5.);
+    #[cfg(target_arch = "wasm32")]
+    {
+        notes = notes.child(edit_controls(s));
+    }
     if p.missing_media(f.theme) {
         notes = notes.child(label("Original media omitted", 13., GOLD));
     }

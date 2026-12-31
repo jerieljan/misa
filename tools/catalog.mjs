@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveDataPaths } from './paths.mjs'
 
-export async function loadDecks(options = {}) {
+export async function loadDecks(options = {}, sources = new Map()) {
   const { outDir, libraryDir } = options.outDir ? options : resolveDataPaths(options)
   const catalog = JSON.parse(await readFile(join(outDir, 'catalog.json'), 'utf8'))
   const importCatalog = join(libraryDir, 'catalog.json')
@@ -13,6 +13,8 @@ export async function loadDecks(options = {}) {
   const decks = []
   for (const entry of catalog) {
     const deck = JSON.parse(await readFile(join(outDir, entry.file), 'utf8'))
+    // Imported display names can point to the original PowerPoint instead of Markdown.
+    sources.set(deck.id, entry.source)
     deck.source = imported.get(deck.id) || entry.source
     decks.push(deck)
   }

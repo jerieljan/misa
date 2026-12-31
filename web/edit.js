@@ -1,0 +1,94 @@
+// Overrides belong to one presenter tab. Never send drafts or notes to the display.
+const dialog = document.querySelector('#edit')
+const fields = dialog.querySelector('fieldset')
+const restore = dialog.querySelector('#restore')
+const overrides = new Map()
+let decks, current
+
+export function load(data) {
+  decks = new Map(JSON.parse(data).map(deck => [deck.id, deck]))
+  let dropped = false
+  for (const [key, change] of overrides) {
+    const slide = decks.get(change.id)?.slides[change.page]
+    if (JSON.stringify(slide) !== change.original) {
+      overrides.delete(key)
+      dropped = true
+    } else slide.boxes = change.boxes
+  }
+  if (dialog.open) {
+    dialog.querySelector('output').textContent = 'Library changed. Copy your draft and reopen this slide.'
+    dialog.querySelector('#apply').disabled = restore.disabled = true
+  }
+  return { data: overrides.size ? JSON.stringify([...decks.values()]) : data, dropped }
+}
+
+export function edited(id, page) {
+  return overrides.has(id + ':' + page)
+}
+
+export function quickEdit(id, page, publish) {
+  const deck = decks.get(id)
+  const slide = deck.slides[page]
+  if (!slide.boxes.length || dialog.open) return
+  const key = id + ':' + page
+  const original = overrides.get(key)?.original ?? JSON.stringify(slide)
+  current = { deck, slide, page, key, original, publish }
+  dialog.querySelector('h2').textContent = (slide.sectionName || deck.title) + ' · Slide ' + slide.slide
+  fields.replaceChildren()
+  slide.boxes.forEach((lines, i) => {
+    const label = document.createElement('label')
+    label.textContent = slide.boxes.length === 1 ? 'Slide text' : 'Text box ' + (i + 1)
+    const input = document.createElement('textarea')
+    input.value = lines.join('\n')
+    input.rows = Math.min(10, Math.max(3, lines.length + 1))
+    input.required = true
+    input.oninput = () => input.setCustomValidity('')
+    label.append(input)
+    fields.append(label)
+  })
+  restore.hidden = !overrides.has(key)
+  dialog.querySelector('#apply').disabled = restore.disabled = false
+  dialog.querySelector('output').textContent = ''
+  dialog.showModal()
+  fields.elements[0].focus()
+}
+
+dialog.querySelector('form').onsubmit = event => {
+  event.preventDefault()
+  const { deck, slide, page, key, original, publish } = current
+  const boxes = []
+  for (const input of fields.elements) {
+    if (!input.value.trim()) {
+      input.setCustomValidity('Enter text for this box.')
+      input.reportValidity()
+      return
+    }
+    boxes.push(input.value.split('\n'))
+  }
+  slide.boxes = boxes
+  if (JSON.stringify(slide) === original) overrides.delete(key)
+  else overrides.set(key, { id: deck.id, page, original, boxes })
+  dialog.close()
+  publish(deck)
+}
+restore.onclick = () => {
+  const { deck, slide, original, key, publish } = current
+  slide.boxes = JSON.parse(original).boxes
+  overrides.delete(key)
+  dialog.close()
+  publish(deck)
+}
+dialog.querySelector('#cancel').onclick = () => dialog.close()
+dialog.onclose = () => { current = undefined }
+
+// Rune listens on the window. Keep typing and Escape inside the modal.
+for (const name of ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut']) {
+  window.addEventListener(name, event => {
+    if (dialog.open) event.stopImmediatePropagation()
+  }, true)
+}
+
+export function sourceKey(id, page) {
+  const deck = decks.get(id)
+  return deck.format === 'collection/1' ? id + '/' + deck.slides[page].sectionId : id
+}

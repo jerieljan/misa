@@ -685,6 +685,10 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                     s.find_section();
                     tx.focus_when_shown("query", false)
                 }
+                #[cfg(target_arch = "wasm32")]
+                "e" if !s.settings_open && !s.deck().pages[s.selected.page].boxes.is_empty() => {
+                    web::begin_edit(s, false)
+                }
                 "f" => s.play(tx),
                 "b" => s.blackout(),
                 "h" => s.freeze(),
@@ -692,6 +696,8 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                     tx.focused(),
                     Some(
                         "readability"
+                            | "quick-edit"
+                            | "edit-source"
                             | "scale-non-songs"
                             | "profile"
                             | "preferred"
