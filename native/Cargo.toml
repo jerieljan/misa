@@ -11,6 +11,7 @@ rune-text = { git = "https://github.com/anomalyco/rune", rev = "5f44235e35c2e9ab
 rune-kit-core = { default-features = false, features = ["extra-widgets"], git = "https://github.com/anomalyco/rune", rev = "5f44235e35c2e9abc55c1099be4894a3e5b090bd" }
 unicode-normalization = "0.1"
 jpeg-decoder = { version = "0.3.2", default-features = false }
+base64 = "0.22"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"

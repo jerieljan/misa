@@ -192,6 +192,22 @@ function cpuScale() {
   return Math.min(dpr, 1.5, Math.max(1, areaLimit))
 }
 
+async function loadThemes() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch('/api/themes.json', { signal: AbortSignal.timeout(15000) })
+      if (response.status === 404) return '[]'
+      if (!response.ok) throw Error('Theme download failed')
+      const data = await response.text()
+      if (!Array.isArray(JSON.parse(data))) throw Error('Invalid theme catalog')
+      return data
+    } catch (error) {
+      console.warn(error)
+    }
+  }
+  throw Error('Cannot load library themes. Check the connection and reload.')
+}
+
 async function start() {
   const rendererPromise = detectRenderer()
   const artworkPromise = loadArtwork()
@@ -210,6 +226,7 @@ async function start() {
     revision = initial.revision
   }
   const [art, renderer] = await Promise.all([artworkPromise, rendererPromise])
+  let themes = await loadThemes()
   if (renderer.warning) console.warn(renderer.warning)
   window.misa = {
     display: () => display,
@@ -225,6 +242,7 @@ async function start() {
       catch { return false }
     },
     catalog: () => { const data = catalog; catalog = undefined; return data },
+    themes: () => { const data = themes; themes = undefined; return data },
     artwork: name => art.get(name) || new Uint8Array(0),
     send,
     edit, edited,

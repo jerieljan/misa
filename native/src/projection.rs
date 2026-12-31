@@ -20,6 +20,7 @@ pub fn encode(
         "projection":part,
         "page":{
             "design":if crate::service::active(p, theme) { &p.design } else { "" }, "accent":p.accent, "slide":p.number, "part":index+1, "heading":heading,
+            "layout":if p.mode == crate::layout::Mode::Fixed { "fixed" } else { "auto" },
             "type":if p.card{"card"}else{"text"},
             "chorus":p.chorus, "omittedMedia":p.media,
             "boxes":boxes.iter().map(|b|b.split('\n').collect::<Vec<_>>()).collect::<Vec<_>>(),
@@ -34,7 +35,11 @@ pub fn decode(mut v: Value) -> Option<(Deck, Theme)> {
     if !page["boxes"].is_array() || page["slide"].as_u64().is_none() {
         return None;
     }
-    let theme = v["theme"].as_str().and_then(super::Theme::parse)?;
+    let id = v["theme"].as_str()?;
+    // A display left open across a server restart can have an older catalog.
+    // Keep the measured words visible even when the theme is unavailable.
+    let theme =
+        Theme::parse(id).or_else(|| id.starts_with("library:").then_some(Theme::Unavailable))?;
     v["slides"] = json!([page]);
     let projection = serde_json::from_value::<super::layout::Layout>(v["projection"].take()).ok();
     let mut deck = library::parse(vec![v]).pop()?;

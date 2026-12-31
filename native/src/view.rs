@@ -138,6 +138,14 @@ fn theme_picker(s: &State) -> El {
                 let item = PopupItem::new(custom.id(), format!("✦  {}", custom.name()));
                 menu = menu.item(item.checked(current == custom)).separator();
             }
+            if super::library_theme::all().len() > 0 {
+                menu = menu
+                    .items(super::library_theme::all().map(|theme| {
+                        PopupItem::new(theme.id(), format!("Library · {}", theme.name()))
+                            .checked(theme == current)
+                    }))
+                    .separator();
+            }
             let menu =
                 menu.items(Theme::STANDARD.map(|theme| {
                     PopupItem::new(theme.id(), theme.name()).checked(theme == current)
@@ -230,8 +238,10 @@ fn same_background(a: &Layer, b: &Layer) -> bool {
 
 fn line_color(layer: &Layer, line: &Line) -> Color {
     let t = layer.frame.theme;
-    let authored = super::service::active(layer.page, t);
-    if authored && t == Theme::Service && layer.page.design == "products" {
+    if !super::service::custom_background(layer.page, t) {
+        return c(t.text_color(line.heading, line.minor, layer.page.chorus));
+    }
+    if t == Theme::Service && layer.page.design == "products" {
         c(if (370.0..580.0).contains(&line.y) {
             0xb91c1c
         } else if line.y < 370. {
@@ -239,12 +249,10 @@ fn line_color(layer: &Layer, line: &Line) -> Color {
         } else {
             0x151515
         })
-    } else if authored && super::service::dark_banner_text(layer.page, line) {
+    } else if super::service::dark_banner_text(layer.page, line) {
         Color::BLACK
-    } else if authored {
-        Color::WHITE
     } else {
-        c(t.text_color(line.heading, line.minor, layer.page.chorus))
+        Color::WHITE
     }
 }
 
@@ -254,7 +262,7 @@ fn slide_background(s: &State, layer: &Layer, w: f32, slot: &str) -> El {
     let h = 900. * scale;
     let root = col().size(w, h).clip_soft(0.);
     let illustrated = |root: El, paint: fn() -> rune::Pixels| {
-        let background = s.backgrounds[t as usize].get_or_init(paint);
+        let background = s.backgrounds[&t].get_or_init(paint);
         root.child(
             el().key(format!("{slot}-background"))
                 .absolute(0., 0.)
@@ -262,7 +270,7 @@ fn slide_background(s: &State, layer: &Layer, w: f32, slot: &str) -> El {
                 .pixels_fit(background, SurfaceFit::Fill),
         )
     };
-    if super::service::active(layer.page, t) {
+    if super::service::custom_background(layer.page, t) {
         super::service::background(s, root, layer.page, scale, slot)
     } else {
         match t {
@@ -270,7 +278,10 @@ fn slide_background(s: &State, layer: &Layer, w: f32, slot: &str) -> El {
                 165f32.to_radians(),
                 [(0.32, Color::WHITE), (1., c(0xededed))],
             ),
-            Theme::Ink | Theme::Service => root.linear_gradient(
+            Theme::Library(i) => {
+                super::library_theme::background(s, i, root, layer.page, scale, slot)
+            }
+            Theme::Ink | Theme::Service | Theme::Unavailable => root.linear_gradient(
                 165f32.to_radians(),
                 [(0., c(0x141414)), (0.72, Color::BLACK)],
             ),
@@ -303,6 +314,7 @@ fn draw_lines(
     let t = layer.frame.theme;
     let scale = w / 1600.;
     let area = layer.area();
+    let font_theme = layer.page.font_theme(t);
     for (i, line) in lines.iter().enumerate() {
         let mut y = line.y;
         let mut size = line.size;
@@ -382,7 +394,10 @@ fn draw_lines(
             .absolute((line.x.unwrap_or(area.left) + offset) * scale, y * scale)
             .w(if line.x.is_some() {
                 // Preserve authored lines even when the fixed canvas clips an overflow.
-                rune_text::advance(&line.value, line.style(t, scale * size / line.size)) + 2.
+                rune_text::advance(
+                    &line.value,
+                    line.style(font_theme, scale * size / line.size),
+                ) + 2.
             } else {
                 area.width * scale
             });
@@ -392,9 +407,13 @@ fn draw_lines(
             band = band.justify_end()
         }
         let font = line
-            .style(t, scale * (size / line.size))
+            .style(font_theme, scale * (size / line.size))
             .lh(size * 1.1 * scale);
-        if layer.page.design == "readings" && !line.minor && super::service::active(layer.page, t) {
+        if t == Theme::Service
+            && layer.page.design == "readings"
+            && !line.minor
+            && super::service::active(layer.page, t)
+        {
             band = band.child(
                 text(line.value.clone())
                     .font(font)

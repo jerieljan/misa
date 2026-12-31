@@ -72,7 +72,10 @@ for (const line of output.trim().split('\n').filter(Boolean)) {
   records.get(row.deck).push(row)
 }
 
-const themeCount = 14
+// Song layouts use the palette but never the service portrait or templates.
+const palettes = load(join(paths.outDir, 'themes.json')).map(({ id, background, text, accent, refrain }) =>
+  ({ id, background, text, accent, refrain }))
+const themeCount = 14 + palettes.length
 const presetCount = 4
 const findings = []
 const results = songs.map(({ id, title, source, slides, file }) => {
@@ -113,6 +116,7 @@ const results = songs.map(({ id, title, source, slides, file }) => {
   }
   const fingerprint = createHash('sha256')
     .update(version)
+    .update(palettes.length ? JSON.stringify(palettes) : '')
     .update(read(deckPath))
     .update(JSON.stringify(rows))
     .digest('hex')

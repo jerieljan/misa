@@ -37,7 +37,7 @@ Choose **Custom** for a slide’s own design. Misa switches to Ink on ordinary s
 
 ## Drive Rune without opening windows
 
-Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. By default Misa opens the first service collection in the library. Set `MISA_THEME` to `paper`, `ink`, `custom` (also accepts `service`), `advent`, `contrast`, `olive`, `adoration`, `vigil`, `ember`, `parol`, `spring`, `lent`, `marian`, `missal` or `gaudete` to choose the initial theme. Older settings `vine`, `paschal` and `allo` still select Olive, Adoration and Spring. Run `misa rehearse engine-hash` to print the engine and font fingerprint used by `tools/certify.mjs`.
+Run these commands from this directory after the debug build. Change the deck ID and original slide number to select a different starting point. By default Misa opens the first service collection in the library. Set `MISA_THEME` to `paper`, `ink`, `custom` (also accepts `service`), `advent`, `contrast`, `olive`, `adoration`, `vigil`, `ember`, `parol`, `spring`, `lent`, `marian`, `missal` or `gaudete` to choose the initial theme. For a [library theme](../docs/FORMAT.md#library-themes), use the folder ID with the `library:` prefix, for example `MISA_THEME=library:evening`. The compiled `themes.json` belongs beside `catalog.json`. A missing theme falls back to Ink. Older settings `vine`, `paschal` and `allo` still select Olive, Adoration and Spring. Run `misa rehearse engine-hash` to print the engine and font fingerprint used by `tools/certify.mjs`.
 
 ```sh
 export MISA_DECK=mass-key-ab734e1a MISA_SLIDE=3
@@ -51,7 +51,7 @@ $app rehearse f finish b > ../dist/service.jsonl
 $app rehearse audit > ../dist/audit.jsonl
 ```
 
-Rehearsal sends keys to a separate Rune runtime. Each output line records the preview and audience state. Use single characters, `type=...`, `next`, `prev`, `up`, `down`, `enter`, `esc`, `backspace`, `pgup`, `pgdn`, `click=<element key>` or `inspect`. Use the separate audience snapshot command to check the projected view. The `finish` action steps through all remaining visible slides. The `audit` action measures every slide in the library, including hidden ones. It flags body sizes below 40 pixels at 1600 × 900 and reports omitted media. Review the flagged slides visually. The measurements do not assess contrast or reading distance.
+Rehearsal sends keys to a separate Rune runtime. Each output line records the preview and audience state. Use single characters, `type=...`, `next`, `prev`, `up`, `down`, `enter`, `esc`, `backspace`, `pgup`, `pgdn`, `click=<element key>`, `theme=custom`, `theme=library:evening` or `inspect`. Use the separate audience snapshot command to check the projected view. The `finish` action steps through all remaining visible slides. The `audit` action measures every slide in the library, including hidden ones. It flags body sizes below 40 pixels at 1600 × 900 and reports omitted media. Review the flagged slides visually. The measurements do not assess contrast or reading distance.
 
 Rune also supports [timed input scripts](https://github.com/anomalyco/rune/blob/5f44235e35c2e9abc55c1099be4894a3e5b090bd/crates/rune/README.md#headless-input-scripts) via `--script`. Inspect the tree for button keys. Presenter screenshots and trees can contain private notes.
 

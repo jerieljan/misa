@@ -35,6 +35,12 @@ impl Line {
         let px = self.size * scale;
         let style = TextStyle::new(px, self.weight);
         let label = self.minor || self.heading;
+        if matches!(theme, Theme::Library(_) | Theme::Unavailable) {
+            return style
+                .family(Family::Named("Source Serif 4"))
+                .optical_size(self.size)
+                .tracking(if self.minor { 0.06 } else { -0.015 } * px);
+        }
         if theme.plain()
             || self.x.is_some()
             || (label
@@ -79,6 +85,15 @@ pub struct Layout {
     pub fits: bool,
 }
 impl Page {
+    // Fixed placements are calibrated for Inter, even on a serif theme.
+    pub fn font_theme(&self, theme: Theme) -> Theme {
+        if self.mode == Mode::Fixed {
+            Theme::Ink
+        } else {
+            theme
+        }
+    }
+
     pub fn effective_mode(&self, profile: Profile) -> Mode {
         if self.mode == Mode::Auto
             && profile.scale_non_songs
@@ -653,7 +668,7 @@ fn paginate(p: &Page, t: Theme, profile: Profile) -> Vec<Layout> {
         return vec![at(size)];
     }
     match mode {
-        Mode::Fixed => return vec![fixed(p, t)],
+        Mode::Fixed => return vec![fixed(p, p.font_theme(t))],
         Mode::Auto => return automatic(p, t),
         _ => {}
     }

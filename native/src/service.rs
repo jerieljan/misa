@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use std::{fs, io, path::Path};
 
 pub const ARTWORK_FILES: [&str; 4] = ["church.jpg", "chapel.jpg", "products.jpg", "poster.jpg"];
-static ARTWORK: OnceLock<[Vec<u8>; 4]> = OnceLock::new();
+static ARTWORK: OnceLock<[Vec<u8>; ARTWORK_FILES.len()]> = OnceLock::new();
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn init_from_dir(dir: Option<&Path>) {
@@ -28,7 +28,7 @@ pub fn init_from_dir(dir: Option<&Path>) {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn init_from_bytes(bytes: [Vec<u8>; 4]) {
+pub fn init_from_bytes(bytes: [Vec<u8>; ARTWORK_FILES.len()]) {
     let _ = ARTWORK.set(bytes);
 }
 
@@ -54,6 +54,10 @@ pub fn has_design(p: &Page) -> bool {
 }
 
 pub fn active(p: &Page, t: Theme) -> bool {
+    custom_background(p, t) || crate::library_theme::layout(t, p).is_some()
+}
+
+pub fn custom_background(p: &Page, t: Theme) -> bool {
     (t == Theme::Service && has_design(p)) || matches!(p.design.as_str(), "poster" | "black")
 }
 
@@ -77,9 +81,9 @@ pub fn measure(p: &Page, t: Theme, sizing: Option<(f32, f32)>) -> Layout {
         }
         if !minor && let Some((target, minimum)) = sizing {
             // Scale from the largest body block, keeping smaller blocks readable.
-            let reference = match p.design.as_str() {
-                "welcome" | "dialogue" => 110.,
-                "products" if !art(2).is_empty() => 91.,
+            let reference = match (t, p.design.as_str()) {
+                (Theme::Service, "welcome" | "dialogue") => 110.,
+                (Theme::Service, "products") if !art(2).is_empty() => 91.,
                 _ => size,
             };
             size = (target * (size / reference)).max(minimum);
@@ -107,7 +111,7 @@ pub fn measure(p: &Page, t: Theme, sizing: Option<(f32, f32)>) -> Layout {
                     layout.lines.push(Line {
                         value: value.into(),
                         x: Some(x + (w - width) * align),
-                        y: y + if p.design == "readings" && !minor {
+                        y: y + if t == Theme::Service && p.design == "readings" && !minor {
                             0.
                         } else {
                             (h - height) / 2.
@@ -120,6 +124,18 @@ pub fn measure(p: &Page, t: Theme, sizing: Option<(f32, f32)>) -> Layout {
             size -= 2.;
         }
     };
+    if let Some(template) = crate::library_theme::layout(t, p) {
+        template.measure(p, t, &mut block);
+    } else {
+        custom_blocks(p, &mut block);
+    }
+    if layout.size == f32::MAX {
+        layout.size = 120.;
+    }
+    layout
+}
+
+fn custom_blocks(p: &Page, block: &mut impl FnMut(&str, [f32; 4], f32, f32, f32, bool)) {
     let b = |i: usize| p.boxes.get(i).map(String::as_str).unwrap_or("");
     match p.design.as_str() {
         "welcome" | "dialogue" => {
@@ -188,23 +204,26 @@ pub fn measure(p: &Page, t: Theme, sizing: Option<(f32, f32)>) -> Layout {
         ),
     }
     block(&p.footer, [54., 760., 1492., 120.], 43., 650., 0., true);
-    if layout.size == f32::MAX {
-        layout.size = 120.;
-    }
-    layout
 }
 
-fn decode(bytes: &[u8]) -> Pixels {
+pub(crate) fn decode(bytes: &[u8]) -> Option<Pixels> {
     let mut decoder = jpeg_decoder::Decoder::new(bytes);
-    let rgb = decoder.decode().expect("Service artwork JPEG");
-    let info = decoder.info().unwrap();
+    decoder.set_max_decoding_buffer_size(48 * 1024 * 1024);
+    decoder.read_info().ok()?;
+    let info = decoder.info()?;
+    if info.pixel_format != jpeg_decoder::PixelFormat::RGB24
+        || u64::from(info.width) * u64::from(info.height) > 16_000_000
+    {
+        return None;
+    }
+    let rgb = decoder.decode().ok()?;
     let rgba = rgb
         .chunks_exact(3)
         .flat_map(|p| [p[0], p[1], p[2], 255])
         .collect::<Vec<_>>();
     let pixels = Pixels::new();
     pixels.set(info.width.into(), info.height.into(), rgba);
-    pixels
+    Some(pixels)
 }
 
 fn accent(p: &Page) -> u32 {
@@ -225,7 +244,9 @@ pub fn background(s: &State, root: El, p: &Page, k: f32, slot: &str) -> El {
         if data.is_empty() {
             return root;
         }
-        let pixels = s.art[i].get_or_init(|| decode(data));
+        let Some(pixels) = s.art[i].get_or_init(|| decode(data)) else {
+            return root;
+        };
         root.child(
             el().key(format!("{slot}-art-{i}"))
                 .absolute(x * k, y * k)

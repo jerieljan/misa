@@ -13,13 +13,21 @@ export function load(data) {
     if (JSON.stringify(slide) !== change.original) {
       overrides.delete(key)
       dropped = true
-    } else slide.boxes = change.boxes
+    } else applyBoxes(slide, change.boxes)
   }
   if (dialog.open) {
     dialog.querySelector('output').textContent = 'Library changed. Copy your draft and reopen this slide.'
     dialog.querySelector('#apply').disabled = restore.disabled = true
   }
   return { data: overrides.size ? JSON.stringify([...decks.values()]) : data, dropped }
+}
+
+function applyBoxes(slide, boxes) {
+  slide.boxes = boxes
+  // An operator can intentionally change only the line breaks.
+  for (const cue of Object.values(slide.themes ?? {})) {
+    if (cue && typeof cue === 'object') delete cue.lines
+  }
 }
 
 export function edited(id, page) {
@@ -76,15 +84,20 @@ dialog.querySelector('form').onsubmit = event => {
     const hasText = line => line.trim()
     boxes.push(lines.slice(lines.findIndex(hasText), lines.findLastIndex(hasText) + 1))
   }
-  slide.boxes = boxes
-  if (JSON.stringify(slide) === original) overrides.delete(key)
-  else overrides.set(key, { id: deck.id, page, original, boxes })
+  const source = JSON.parse(original)
+  if (JSON.stringify(boxes) === JSON.stringify(source.boxes)) {
+    deck.slides[page] = source
+    overrides.delete(key)
+  } else {
+    applyBoxes(slide, boxes)
+    overrides.set(key, { id: deck.id, page, original, boxes })
+  }
   dialog.close()
   publish(deck)
 }
 restore.onclick = () => {
-  const { deck, slide, original, key, publish } = current
-  slide.boxes = JSON.parse(original).boxes
+  const { deck, original, key, page, publish } = current
+  deck.slides[page] = JSON.parse(original)
   overrides.delete(key)
   dialog.close()
   publish(deck)

@@ -84,6 +84,7 @@ const compile = Effect.gen(function* () {
       paths.presentationsDir,
       '--out',
       paths.outDir,
+      ...(revision ? ['--markdown-only'] : []),
     ]).catch(error => {
       const message = String(error.stderr ?? '').split('\nValueError: ').pop() ?? ''
       buildError = message.startsWith(paths.presentationsDir + sep)
@@ -110,6 +111,8 @@ const compile = Effect.gen(function* () {
   failed = false
 })
 await Effect.runPromise(compile)
+// Freeze the public theme catalog for this session so both windows use the same styles.
+const themes = await Effect.runPromise(Effect.tryPromise(() => readFile(join(paths.outDir, 'themes.json'))))
 
 // An edit made during compilation schedules another pass. Publish only complete catalogs.
 let dirty = false
@@ -162,6 +165,10 @@ server.on('request', async (req, res) => {
   const path = req.url?.split('?')[0]
   if (!path?.startsWith('/api/')) return serve(req, res)
   res.setHeader('Cache-Control', 'no-store')
+  if (path === '/api/themes.json') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
+    return res.writeHead(200, { 'Content-Type': 'application/json' }).end(themes)
+  }
   if (path === '/api/artwork/manifest.json') {
     const dir = paths.artworkDir
     const available = dir ? ARTWORK_FILES.filter((name) => existsSync(join(dir, name))) : []

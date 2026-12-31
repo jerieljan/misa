@@ -40,6 +40,7 @@ pub struct Page {
     pub section_group: String,
     pub design: String,
     pub accent: String,
+    pub theme_cues: std::collections::HashMap<String, crate::library_theme::Cue>,
     pub heading: String,
     pub body: String,
     pub footer: String,
@@ -240,6 +241,7 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
                 terms: fold(&content),
                 section_id: field(slide, "sectionId"),
                 section_group,
+                theme_cues: serde_json::from_value(slide["themes"].clone()).unwrap_or_default(),
                 accent: field(slide, "accent"),
                 design: design.clone(),
                 number: slide["slide"].as_u64().unwrap() as usize,
@@ -272,6 +274,9 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
 
 impl Page {
     pub fn missing_media(&self, theme: crate::Theme) -> bool {
+        if let Some(layout) = crate::library_theme::layout(theme, self) {
+            return self.media || (layout.portrait() && crate::library_theme::missing(theme));
+        }
         self.media || (crate::service::active(self, theme) && crate::service::missing(&self.design))
     }
     pub fn title(&self) -> &str {

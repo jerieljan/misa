@@ -36,7 +36,7 @@ The presenter operates like a control panel. It sends commands to all displays, 
 
 The native app generally performs better, since WebGPU is usually restricted between devices unless your local network is on HTTPS.
 
-- **Themes** Build-in themes have been provided. These will be expanded in the future, and you can also specify your own custom themes (also a work in progress) by deck.
+- **Themes** Choose a standard theme, use Custom for authored service layouts, or [add themes to your library](docs/FORMAT.md#library-themes).
 
 - **Text Scaling** Most presentation software is generally tied down to the slides that were defined for the text. Misa does it differently by allowing text to reflow across slides depending on the screen size, lines or your preferred text scaling. This is intended for ensuring song stanzas and passages being shown in sets, rather than getting clipped off at awkward spots.
 
@@ -163,7 +163,11 @@ The presenter starts with **Ink**. **Paper** and **Ink** share line breaks and u
 | Parol     | Christmas and New Year                                     | Centered ivory text beside a gold and red star lantern                    |
 | Spring    | Baptisms and family Masses                                 | Centered navy serif text above quiet baptismal water bands                |
 
-All 14 themes split long lyrics into pages. The small song title stays at the bottom across verses, while standalone title cards keep their larger type. Step through parts with the arrow keys and check warnings for paired boxes, omitted media, or small text before going live. See [Readability and certification](docs/READABILITY.md) for the full review workflow, and run `bun run certify` after library or layout changes to rebuild the song review queue in `dist/READABILITY.md`.
+All 14 standard themes split long lyrics into pages. The small song title stays at the bottom across verses, while standalone title cards keep their larger type. Step through parts with the arrow keys and check warnings for paired boxes, omitted media, or small text before going live. See [Readability and certification](docs/READABILITY.md) for the full review workflow, and run `bun run certify` after library or layout changes to rebuild the song review queue in `dist/READABILITY.md`.
+
+The desktop and browser presenters list [library themes](docs/FORMAT.md#library-themes) above the standard themes. Choose **Library · Name** to use one across services and songs. On a designed service slide, choose **Custom** to return to the original artwork and layout. If the audience is frozen, press **F** when ready.
+
+To preview after adding or changing a theme, restart `bun run start -- --data /path/to/your-library` and reload both browser tabs. The server compiles the library at startup. You can keep using the same Misa build. For desktop, recompile the library and restart [the app](native/README.md).
 
 ## Use a separate slide library
 

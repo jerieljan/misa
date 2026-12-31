@@ -4,6 +4,7 @@ mod ember;
 mod gaudete;
 mod layout;
 mod lent;
+mod library_theme;
 mod marian;
 mod missal;
 mod olive;
@@ -124,8 +125,9 @@ struct SlideJump {
 struct State {
     decks: Vec<Deck>,
     remote: Option<Deck>,
-    art: [std::cell::OnceCell<Pixels>; 4],
-    backgrounds: [std::cell::OnceCell<Pixels>; Theme::STANDARD.len() + 1],
+    art: [std::cell::OnceCell<Option<Pixels>>; service::ARTWORK_FILES.len()],
+    backgrounds: std::collections::HashMap<Theme, std::cell::OnceCell<Pixels>>,
+    library_art: Vec<std::cell::OnceCell<Option<Pixels>>>,
     // Keep the operator’s choice across slides that temporarily fall back to Ink.
     preferred_theme: Theme,
     selected: Frame,
@@ -185,6 +187,7 @@ impl State {
             .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist"));
         let art = artwork_dir(&root, &config);
         service::init_from_dir(art.as_deref());
+        library_theme::init(&std::fs::read_to_string(root.join("themes.json")).unwrap_or_default());
         let decks = library::load(&root);
         let mut state = Self::from_decks(decks);
         let decks = &state.decks;
@@ -209,10 +212,9 @@ impl State {
             state.positions[deck]
         };
         if let Ok(name) = env::var("MISA_THEME") {
-            state.preferred_theme = Theme::parse(&name).expect("Unknown MISA_THEME")
+            state.preferred_theme = Theme::startup(&name)
         } else if let Some(name) = config.desktop_theme {
-            state.preferred_theme = Theme::parse(&name)
-                .unwrap_or_else(|| panic!("Unknown desktop_theme in config.jsonc: {name}"));
+            state.preferred_theme = Theme::startup(&name);
         }
         state.selected.deck = deck;
         state.selected.page = page;
@@ -238,7 +240,12 @@ impl State {
             decks,
             remote: None,
             art: Default::default(),
-            backgrounds: Default::default(),
+            backgrounds: Theme::STANDARD
+                .into_iter()
+                .chain(library_theme::all())
+                .map(|t| (t, Default::default()))
+                .collect(),
+            library_art: library_theme::all().map(|_| Default::default()).collect(),
             preferred_theme: selected.theme,
             selected,
             settings_open: false,

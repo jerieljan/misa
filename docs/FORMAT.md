@@ -142,3 +142,49 @@ The current presenter uses the [Rune layout engine](../native/src/layout.rs). Th
 Search source with `rg -i 'tanging yaman' presentations/`. The generated index maps normalized words to IDs. Intersect the results for multiple words and use the catalog to find each file. The index covers titles, aliases, tags, headings, uses, section names and body text, including hidden slides. It excludes presenter notes. The compiled decks still contain notes, so keep them on the presenter side.
 
 For migrated libraries, keep the original import records with the library. To repeat the conversion in a separate empty directory, run `uv run tools/presentations.py seed --source presentations-next`. Seeding compares the expanded text boxes and slide cues with the imported JSON before writing. It does not check visual appearance. It refuses to overwrite a populated source tree. Routine edits require only the build command.
+
+## Library themes
+
+Create one folder per theme beside the library’s `presentations/` folder, for example `themes/evening/theme.json`. The folder name gives the stable ID `library:evening`. Use up to 64 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit. Leave `themes/service/` for Custom artwork. Give each theme a distinct display name of up to 32 characters.
+
+```json
+{
+  "name": "Evening",
+  "background": "#102622",
+  "text": "#fffaf0",
+  "accent": "#f6cd83",
+  "refrain": "#ffebbd",
+  "layouts": {
+    "celebration": "title",
+    "readings": "list",
+    "response": "response",
+    "acclamation": "verse"
+  }
+}
+```
+
+The name and first three colors are required. Use six-digit hex colors. The refrain defaults to the text color. Omit `layouts` for a text-only theme. Songs and unmapped slides use centered Source Serif 4 on a softly shaded background. Rehearse long songs at the intended readability preset.
+
+The optional map pairs existing slide designs with one of four templates. Templates apply only to automatic non-song slides with the expected number of boxes. Explicit layouts, posters and black pauses keep their normal behavior.
+
+| Template | Source boxes in order | Appearance |
+| --- | --- | --- |
+| `title` | One title | Large text on the left, portrait on the right |
+| `list` | List, caption | Left column with an optional heading and a portrait |
+| `response` | Heading, response | Accent heading above large centered words |
+| `verse` | Verse, heading | Accent heading above a longer passage |
+
+For the first two templates, put a 16:9 `portrait.jpg` beside `theme.json`. Keep the left half dark enough for text. The compiler accepts JPEGs up to 8 MiB and 16 megapixels, with 16 MiB of packaged portraits per library. Missing or invalid images leave the shaded background. The compiler skips invalid manifests and symbolic links. Treat every theme name, design and portrait as public. The display receives the compiled styles and artwork, while notes stay in the presenter.
+
+### Optional slide cues
+
+Key each cue by the full theme ID inside the existing slide comment. For a title, `prefix` and `focus` must match the opening words in order. The remaining words stay below them. A `caption` can show a date. On a list, `prefix` supplies the heading.
+
+```markdown
+<!-- slide {"themes":{"library:evening":{"prefix":"Our","focus":"Community","caption":"Friday"}}} -->
+Our Community Gathering
+```
+
+For a response or verse, set `lines` to an array of strings for alternate body breaks. Misa checks every word and punctuation mark against the source. A quick edit takes priority over the alternate breaks. Other themes use the original boxes.
+
+Restart the server and reload both tabs after changing themes. For desktop, compile the library again and restart Misa. Choose **Library · Evening** from the theme menu. The [launch guide](../README.md#themes) covers switching and projection. No player rebuild is needed. The legacy React presenter and portable viewer use their own themes.

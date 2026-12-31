@@ -1,6 +1,6 @@
 use crate::library::Page;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Theme {
     Paper,
     Ink,
@@ -14,6 +14,9 @@ pub enum Theme {
     Spring,
     Lent,
     Marian,
+    Library(usize),
+    // A remote frame whose library theme was added after this display connected.
+    Unavailable,
     Missal,
     Gaudete,
     Service,
@@ -53,7 +56,7 @@ impl Theme {
     pub fn name(self) -> &'static str {
         match self {
             Self::Paper => "Paper",
-            Self::Ink => "Ink",
+            Self::Ink | Self::Unavailable => "Ink",
             Self::Service => "Custom",
             Self::Advent => "Advent",
             Self::Contrast => "Contrast",
@@ -65,6 +68,7 @@ impl Theme {
             Self::Spring => "Spring",
             Self::Lent => "Lent",
             Self::Marian => "Marian",
+            Self::Library(i) => &crate::library_theme::get(i).name,
             Self::Missal => "Missal",
             Self::Gaudete => "Gaudete",
         }
@@ -72,7 +76,7 @@ impl Theme {
     pub fn id(self) -> &'static str {
         match self {
             Self::Paper => "paper",
-            Self::Ink => "ink",
+            Self::Ink | Self::Unavailable => "ink",
             Self::Service => "service",
             Self::Advent => "advent",
             Self::Contrast => "contrast",
@@ -84,6 +88,7 @@ impl Theme {
             Self::Spring => "spring",
             Self::Lent => "lent",
             Self::Marian => "marian",
+            Self::Library(i) => &crate::library_theme::get(i).id,
             Self::Missal => "missal",
             Self::Gaudete => "gaudete",
         }
@@ -99,7 +104,15 @@ impl Theme {
         Self::STANDARD
             .into_iter()
             .chain([Self::Service])
+            .chain(crate::library_theme::all())
             .find(|t| t.id() == id)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn startup(id: &str) -> Self {
+        Self::parse(id).unwrap_or_else(|| {
+            eprintln!("Theme {id} unavailable, using Ink");
+            Self::Ink
+        })
     }
     pub fn for_page(self, page: &Page) -> Self {
         if self == Self::Service && !crate::service::has_design(page) {
@@ -152,6 +165,15 @@ impl Theme {
                 horizontal: 0.5,
                 vertical: 0.5,
                 leading: 1.34,
+            },
+            Self::Library(_) | Self::Unavailable => TextArea {
+                left: 92.,
+                top: 70.,
+                width: 1416.,
+                height: 730.,
+                horizontal: 0.5,
+                vertical: 0.5,
+                leading: 1.16,
             },
             Self::Marian => TextArea {
                 left: 260.,
@@ -256,11 +278,15 @@ impl Theme {
     pub fn text_color(self, heading: bool, minor: bool, chorus: bool) -> u32 {
         let (body, refrain, title, footer) = match self {
             Self::Lent => (0xfff6df, 0xffebc2, 0xefd9bf, 0xe3d4cb),
+            Self::Library(i) => {
+                let theme = crate::library_theme::get(i);
+                (theme.text, theme.refrain, theme.accent, theme.accent)
+            }
             Self::Marian => (0xfffcf2, 0xffedbd, 0xffdc87, 0xffe5af),
             Self::Missal => (0x1c1917, 0x561d24, 0x9f1d1d, 0x9f1d1d),
             Self::Gaudete => (0xfffaf4, 0xffedca, 0xffedda, 0xfff2eb),
             Self::Paper => return 0x000000,
-            Self::Ink | Self::Service | Self::Contrast => return 0xffffff,
+            Self::Ink | Self::Service | Self::Contrast | Self::Unavailable => return 0xffffff,
             Self::Advent => (0xffffff, 0xffffff, 0xffd497, 0xffd497),
             Self::Olive => (0xf0fdf4, 0xfef3c7, 0xfde68a, 0xa7f3d0),
             Self::Adoration => (0x1c1917, 0x451a03, 0x50270a, 0x36312c),

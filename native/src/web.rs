@@ -15,6 +15,8 @@ extern "C" {
     #[wasm_bindgen(js_namespace = misa)]
     fn catalog() -> String;
     #[wasm_bindgen(js_namespace = misa)]
+    fn themes() -> String;
+    #[wasm_bindgen(js_namespace = misa)]
     fn artwork(name: &str) -> Vec<u8>;
     #[wasm_bindgen(js_namespace = misa)]
     fn send(frame: &str);
@@ -33,6 +35,7 @@ extern "C" {
 thread_local! {static APP: OnceCell<rune::AppHandle<State>> = const {OnceCell::new()};}
 
 pub fn run() {
+    crate::library_theme::init(&themes());
     crate::service::init_from_bytes(crate::service::ARTWORK_FILES.map(artwork));
     let audience = display();
     let mut spec = AppSpec::new(
@@ -238,6 +241,7 @@ pub fn receive(event: &str, data: String) {
                         next.collapsed.insert((id, group));
                     }
                 }
+                next.library_art = std::mem::take(&mut s.library_art);
                 next.art = std::mem::take(&mut s.art);
                 next.transition = s.transition;
                 next.preferred_theme = s.preferred_theme;

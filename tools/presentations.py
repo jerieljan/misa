@@ -1,16 +1,21 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml==6.0.5"]
+# dependencies = ["pyyaml==6.0.5", "pillow==13.0.0"]
 # ///
 """Compile independent Markdown presentations or seed them from the first import."""
 import argparse
+import base64
+import io
+import json
+import os
+import re
+import sys
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
-import json
-import re
-import unicodedata
 
 import yaml
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "library"
@@ -18,6 +23,10 @@ CONTENT = ROOT / "presentations"
 BOX = "<!-- box -->"
 CUE = "<!-- slide "
 ID = re.compile(r"[a-z0-9][a-z0-9_-]*")
+
+
+DESIGNS = {"black", "welcome", "celebration", "readings", "response", "acclamation",
+           "prayer-title", "prayer", "notice", "products", "poster", "missal", "dialogue"}
 
 
 class Loader(yaml.SafeLoader):
@@ -120,9 +129,7 @@ def collection(meta, defaults, root):
         for chunk in path.read_text(encoding="utf8").split("\n---\n"):
             try:
                 item = page(chunk.splitlines(), attrs)
-                if item.get("design", "") not in ("", "black", "welcome", "celebration",
-                        "readings", "response", "acclamation", "prayer-title", "prayer",
-                        "notice", "products", "poster", "missal", "dialogue"):
+                if item.get("design", "") not in DESIGNS | {""}:
                     raise ValueError("Unknown service design")
                 count = {"black": 0, "dialogue": 2, "welcome": 2, "response": 2, "readings": 2,
                          "acclamation": 2, "products": 3, "poster": 1}.get(item.get("design"))
@@ -317,7 +324,96 @@ def browse(root, out, catalog):
     (out / "INDEX.md").write_text("\n".join(lines), encoding="utf8")
 
 
-def build(root, out):
+def theme_bytes(path, limit):
+    def opener(name, flags):
+        return os.open(name, flags | getattr(os, "O_NOFOLLOW", 0))
+
+    with open(path, "rb", opener=opener) as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"file exceeds {limit} bytes")
+    return data
+
+
+def public_portrait(path):
+    data = theme_bytes(path, 8 * 1024 * 1024)
+    with Image.open(io.BytesIO(data), formats=["JPEG"]) as image:
+        if image.width * image.height > 16_000_000:
+            raise ValueError("portrait exceeds 16 megapixels")
+        image.load()
+        # Preserve clean JFIF artwork exactly. Re-export camera images without
+        # EXIF, thumbnails, comments or trailing data before sharing on the LAN.
+        if (image.mode == "RGB" and data.find(b"\xff\xd9") == len(data) - 2
+                and not re.search(rb"\xff[\xe1-\xef\xfe]", data)
+                and all(key == "APP0" and len(value) == 14 for key, value in image.applist)):
+            return data
+        clean = ImageOps.exif_transpose(image).convert("RGB")
+        clean.info.clear()
+        output = io.BytesIO()
+        clean.save(output, "JPEG", quality=95)
+        return output.getvalue()
+
+
+def public_themes(directory):
+    """Only package public style fields and the named JPEG. Never publish the source tree."""
+    if directory.is_symlink() or not directory.is_dir():
+        return []
+    result = []
+    names = set()
+    remaining = 16 * 1024 * 1024
+    try:
+        folders = sorted(directory.iterdir())
+    except OSError as exc:
+        print(f"Ignoring {directory}: {exc}", file=sys.stderr)
+        return []
+    for folder in folders:
+        if (folder.name == "service" or folder.is_symlink() or not folder.is_dir()
+                or not ID.fullmatch(folder.name) or len(folder.name) > 64):
+            continue
+        manifest = folder / "theme.json"
+        if manifest.is_symlink() or not manifest.is_file():
+            continue
+        try:
+            spec = json.loads(theme_bytes(manifest, 16384))
+            name = spec["name"].strip()
+            if not name or len(name) > 32 or not name.isprintable():
+                raise ValueError("expected a short display name")
+            if name.casefold() in names:
+                raise ValueError(f"duplicate theme name {name}")
+            theme = {"id": "library:" + folder.name, "name": name}
+            for key in ("background", "text", "accent", "refrain"):
+                color = spec.get(key, spec["text"]) if key == "refrain" else spec[key]
+                if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                    raise ValueError(f"invalid {key} color")
+                theme[key] = int(color[1:], 16)
+            layouts = spec.get("layouts", {})
+            if not isinstance(layouts, dict):
+                raise ValueError("layouts must be an object")
+            for design, layout in layouts.items():
+                if design not in DESIGNS - {"poster", "black", "products"} or layout not in (
+                    "title", "list", "response", "verse"
+                ):
+                    raise ValueError(f"invalid layout for {design}")
+            theme["layouts"] = layouts
+            theme["portrait"] = ""
+            portrait = folder / "portrait.jpg"
+            if remaining and not portrait.is_symlink() and portrait.is_file():
+                try:
+                    data = public_portrait(portrait)
+                    if len(data) > remaining:
+                        raise ValueError("library portraits exceed 16 MiB")
+                    remaining -= len(data)
+                    theme["portrait"] = base64.b64encode(data).decode("ascii")
+                except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+                    print(f"Ignoring {portrait}: {exc}", file=sys.stderr)
+            names.add(name.casefold())
+            result.append(theme)
+        except (AttributeError, KeyError, TypeError, ValueError, OSError, RecursionError) as exc:
+            print(f"Ignoring {manifest}: {exc}", file=sys.stderr)
+    return result
+
+
+def build(root, out, *, markdown_only=False):
     docs, catalog = {}, []
     fragments = set()
     for path in sorted(root.rglob("*.md"), key=lambda p: (p.name != "index.md", p)):
@@ -367,6 +463,8 @@ def build(root, out):
             index[word].append(uid)
         write(out / "decks" / f"{uid}.json", doc)
     write(out / "catalog.json", catalog)
+    if not markdown_only:
+        write(out / "themes.json", public_themes(Path(os.path.abspath(root)).parent / "themes"))
     write(out / "search.json", dict(sorted(index.items())))
     browse(root, out, catalog)
     print(f"Compiled {len(docs)} decks, {sum(r['slides'] for r in catalog)} slides, {len(index)} search terms")
@@ -377,8 +475,9 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=["seed", "build"])
     parser.add_argument("--source", type=Path, default=CONTENT)
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
+    parser.add_argument("--markdown-only", action="store_true", help="Keep the running server's theme catalog")
     args = parser.parse_args()
     if args.command == "seed":
         seed(args.source)
     else:
-        build(args.source, args.out)
+        build(args.source, args.out, markdown_only=args.markdown_only)

@@ -30,6 +30,11 @@ pub fn run(app: App<State>, commands: impl Iterator<Item = String>) {
                 certify(&rt.state);
                 continue;
             }
+            _ if command.starts_with("theme=") => {
+                rt.state
+                    .theme(super::Theme::parse(&command[6..]).expect("Unknown theme"));
+                rt.frame(1. / 60.);
+            }
             _ if command.starts_with("readability=") => {
                 rt.state
                     .readability(super::Profile::parse(&command[12..]).expect("Invalid profile"));
@@ -109,7 +114,10 @@ fn certify(s: &State) {
     for deck in s.decks.iter().filter(|d| d.kind == "song") {
         for p in &deck.pages {
             for (preset, profile) in Profile::PRESETS {
-                for theme in Theme::STANDARD {
+                for theme in Theme::STANDARD
+                    .into_iter()
+                    .chain(super::library_theme::all())
+                {
                     let parts = pages(p, theme, profile);
                     let mut issues = std::collections::BTreeSet::new();
                     let mut rendered = vec![];
