@@ -26,6 +26,14 @@ export function edited(id, page) {
   return overrides.has(id + ':' + page)
 }
 
+export function setLiveEdit(live) {
+  dialog.querySelector('#apply').textContent = live ? 'Apply live' : 'Apply to preview'
+  restore.textContent = live ? 'Restore original live' : 'Restore original'
+  dialog.querySelector('p').textContent = live
+    ? 'Follow is on. Applying or restoring text updates the audience immediately. The edit lasts until you reload this tab.'
+    : 'Changes stay in this tab until reload. Review the preview before going live.'
+}
+
 export function quickEdit(id, page, publish) {
   const deck = decks?.get(id)
   const slide = deck?.slides[page]

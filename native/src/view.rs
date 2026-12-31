@@ -1290,7 +1290,7 @@ fn playback_controls(s: &State) -> El {
         .help(if following {
             "Return to Live"
         } else {
-            "Follow selections across presentations and themes"
+            "Follow selections, theme changes and edits"
         })
         .on_press(|s: &mut State, _: &mut Tx| s.toggle_follow());
     let frozen = s.playback == Playback::Preview;
@@ -1746,7 +1746,7 @@ fn edit_controls(s: &State) -> El {
                 |s| super::web::begin_edit(s, false),
             )
             .press_on_return()
-            .help("Edit text in this tab only (E)"),
+            .help("Temporarily edit slide text (E)"),
         );
     }
     if super::web::can_open_source() {

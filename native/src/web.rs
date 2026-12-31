@@ -23,7 +23,7 @@ extern "C" {
     #[wasm_bindgen(js_namespace = misa, js_name = enableEditShortcut)]
     pub fn enable_edit_shortcut(enabled: bool);
     #[wasm_bindgen(js_namespace = misa)]
-    fn edit(id: &str, page: usize, source: bool);
+    fn edit(id: &str, page: usize, source: bool, live: bool);
     #[wasm_bindgen(js_namespace = misa)]
     pub fn edited(id: &str, page: usize) -> bool;
     #[wasm_bindgen(js_namespace = misa, js_name = openDisplay)]
@@ -68,20 +68,59 @@ fn parse(data: &str) -> Vec<Deck> {
 }
 
 pub fn begin_edit(s: &mut State, source: bool) {
-    s.freeze();
+    let following = s.playback == Playback::Following;
+    if !following {
+        s.freeze();
+    }
     s.jump = None;
-    edit(&s.deck().id, s.selected.page, source);
+    let live = following && s.audience_open && !s.deck().pages[s.selected.page].hidden;
+    edit(&s.deck().id, s.selected.page, source, live);
 }
 
-pub fn publish(s: &State) {
+fn projection(s: &State) -> Value {
     let d = s.deck();
     let f = s.selected;
     let p = &d.pages[f.page];
     let layouts = super::layout::pages(p, f.theme, f.profile);
-    send(
-        &super::projection::encode(d, p, f.theme, s.transition, f.part, &layouts[f.part])
-            .to_string(),
-    );
+    super::projection::encode(d, p, f.theme, s.transition, f.part, &layouts[f.part])
+}
+
+pub fn publish(s: &State) {
+    send(&projection(s).to_string());
+}
+
+// Compare this presenter's selection before and after the edit. An unrelated
+// save must not replay a transition or take over another presenter's output.
+fn followed_page(s: &State) -> Option<Value> {
+    (s.playback == Playback::Following
+        && s.audience_open
+        && !s.deck().pages[s.selected.page].hidden)
+        .then(|| projection(s))
+}
+
+fn finish_edit(s: &mut State, before: Option<Value>) {
+    if s.playback != Playback::Following {
+        s.freeze();
+        return;
+    }
+    if let Some(after) = followed_page(s) {
+        let unchanged = before.is_some_and(|mut old| {
+            // Moving a section can renumber the slide without changing its contents.
+            old["page"]["slide"] = after["page"]["slide"].clone();
+            old == after
+        });
+        if !unchanged {
+            send(&after.to_string());
+        }
+    }
+}
+
+fn clamp_part(deck: &Deck, mut frame: Frame) -> Frame {
+    if frame.part > 0 {
+        let parts = super::layout::pages(&deck.pages[frame.page], frame.theme, frame.profile);
+        frame.part = frame.part.min(parts.len().saturating_sub(1));
+    }
+    frame
 }
 
 pub fn blackout(effect: Transition) {
@@ -123,10 +162,15 @@ pub fn receive(event: &str, data: String) {
                     && deck.id == s.deck().id
                     && deck.pages.len() == s.deck().pages.len()
                 {
-                    s.freeze();
+                    let before = followed_page(s);
                     s.preview_outgoing = None;
-                    s.selected.part = 0;
                     s.decks[s.selected.deck] = deck;
+                    if s.playback == Playback::Following {
+                        s.selected = clamp_part(s.deck(), s.selected);
+                    } else {
+                        s.selected.part = 0;
+                    }
+                    finish_edit(s, before);
                 }
             }
             "library" => {
@@ -134,6 +178,7 @@ pub fn receive(event: &str, data: String) {
                 if decks.is_empty() {
                     return;
                 }
+                let before = followed_page(s);
                 let mut next = State::from_decks(decks);
                 // A section can move when the weekly service is edited.
                 // Restore its local offset, falling back to the first visible page.
@@ -152,24 +197,27 @@ pub fn receive(event: &str, data: String) {
                         .iter()
                         .enumerate()
                         .filter(|(_, p)| p.section_id == *section);
-                    let page = candidates
-                        .clone()
-                        .nth(offset)
+                    let matched = candidates.clone().nth(offset);
+                    let page = matched
                         .or_else(|| candidates.find(|(_, p)| !p.hidden))
                         .map_or_else(|| deck.first(), |(i, _)| i);
-                    Some(Frame {
-                        deck: id,
-                        page,
-                        part: 0,
-                        theme: s.preferred_theme.for_page(&deck.pages[page]),
-                        ..frame
-                    })
+                    Some(clamp_part(
+                        deck,
+                        Frame {
+                            deck: id,
+                            page,
+                            part: if matched.is_some() { frame.part } else { 0 },
+                            theme: s.preferred_theme.for_page(&deck.pages[page]),
+                            ..frame
+                        },
+                    ))
                 };
                 for (deck, &page) in s.positions.iter().enumerate() {
                     if s.decks[deck].collection()
                         && let Some(saved) = restore(Frame {
                             deck,
                             page,
+                            part: 0,
                             ..s.selected
                         })
                     {
@@ -198,7 +246,9 @@ pub fn receive(event: &str, data: String) {
                 next.live = s.live;
                 next.audience_open = s.audience_open;
                 next.displays = s.displays;
+                next.playback = s.playback;
                 *s = next;
+                finish_edit(s, before);
             }
             "displays" => s.displays = data.parse().unwrap_or_default(),
             "online" => {

@@ -1,4 +1,4 @@
-import { load, edited, quickEdit, sourceKey } from './edit.js'
+import { load, edited, quickEdit, sourceKey, setLiveEdit } from './edit.js'
 const display = /^\/display\/?$/.test(location.pathname)
 const notice = document.querySelector('#notice')
 const status = document.querySelector('#status')
@@ -21,11 +21,12 @@ function noticeForEdit(message) {
   timer = setTimeout(() => report('edit', ''), 5500)
 }
 
-async function edit(id, page, source) {
+async function edit(id, page, source, live) {
   const key = sourceKey(id, page)
   const retry = 'Library is updating. Try editing again.'
   if (!key) return noticeForEdit(retry)
   if (!source) {
+    setLiveEdit(live)
     quickEdit(id, page, deck => receive('edited', JSON.stringify([deck])))
     return
   }
@@ -70,6 +71,7 @@ async function send(frame) {
   } catch {
     if (session !== connection) return
     queued = undefined
+    setLiveEdit(false)
     receive('hold', '')
     report('output', 'Could not confirm output. Check the display and try again.')
   } finally {
@@ -92,6 +94,7 @@ function connect() {
     connection++
     online = false
     queued = undefined
+    setLiveEdit(false)
     receive('online', 'false')
     if (!display) report('connection', 'Disconnected. Displays hold their last slide.')
   }
@@ -111,7 +114,7 @@ function connect() {
           report('refresh', '')
           if (!state.failed) noticeForEdit(updated.dropped
             ? 'Changes loaded. Quick edits on changed or moved slides were cleared.'
-            : 'Changes loaded in preview.')
+            : 'Library updated.')
         }
       } catch {
         if (request === refresh) report('refresh', 'Library refresh failed. Reload the presenter to retry.')
