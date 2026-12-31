@@ -1732,30 +1732,39 @@ fn outline(s: &State, mut timeline: El) -> El {
 
 #[cfg(target_arch = "wasm32")]
 fn edit_controls(s: &State) -> El {
+    const PENCIL: Icon = Icon {
+        name: "quick-edit",
+        view: 24.,
+        body: r#"<path d="M3 21l1.2-5.2L16.5 3.5a2.12 2.12 0 0 1 3 0l1 1a2.12 2.12 0 0 1 0 3L8.2 19.8 3 21Zm11-15 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"#,
+    };
+    const OPEN_SOURCE: Icon = Icon {
+        name: "edit-source",
+        view: 24.,
+        body: r#"<path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M10 14 21 3m-7 0h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"#,
+    };
     let mut actions = row().items_center().gap(6.);
     if !s.deck().pages[s.selected.page].boxes.is_empty() {
-        let edited = super::web::edited(&s.deck().id, s.selected.page);
-        actions = actions.child(
-            button(
-                "quick-edit",
-                if edited {
-                    "Quick edit •"
-                } else {
-                    "Quick edit"
-                },
-                |s| super::web::begin_edit(s, false),
-            )
-            .press_on_return()
-            .help("Temporarily edit slide text (E)"),
-        );
+        let mut quick = icon_control("quick-edit", "Quick edit", &PENCIL)
+            .help("Quick edit (E)")
+            .on_press(|s: &mut State| super::web::begin_edit(s, false));
+        if super::web::edited(&s.deck().id, s.selected.page) {
+            quick = quick
+                .label("Quick edit, temporary edit applied")
+                .help("Quick edit (E) · Edit or restore original text")
+                .child(
+                    el().absolute(25., 25.)
+                        .size(7., 7.)
+                        .radius(3.5)
+                        .fill(c(GOLD)),
+                );
+        }
+        actions = actions.child(quick);
     }
     if super::web::can_open_source() {
         actions = actions.child(
-            button("edit-source", "Edit source", |s| {
-                super::web::begin_edit(s, true)
-            })
-            .press_on_return()
-            .help("Open Markdown in the default app (Cmd/Ctrl+E)"),
+            icon_control("edit-source", "Edit source", &OPEN_SOURCE)
+                .help("Edit source in the default Markdown app (Cmd/Ctrl+E)")
+                .on_press(|s: &mut State| super::web::begin_edit(s, true)),
         );
     }
     actions
