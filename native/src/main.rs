@@ -625,10 +625,10 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
         return false;
     }
     if matches!(&e.key, Key::Escape) {
-        s.blackout();
         if s.search.is_some() {
             close_library(s, tx);
         } else {
+            s.blackout();
             s.jump = None;
             s.settings_open = false;
         }

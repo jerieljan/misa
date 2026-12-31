@@ -29,7 +29,7 @@ Move **Misa · Audience** onto the projector and double-click it to toggle full 
 | Advance or go back | Space, arrows, Page Up or Page Down, section names or thumbnails |
 | Jump to a slide | Outside the library, type its number and press Enter. Press Esc to cancel or wait two seconds after the last digit. |
 | Return to a saved service after a song | R |
-| Return to black and preview | Stop, B or Esc. This also ends Following. Esc works while typing in search. |
+| Return to black and preview | Stop, B or Esc on the main screen. This also ends Following. In the library, Esc closes the library and keeps the audience display as it is. |
 
 The selected transition applies to slide changes, text resizing, Start from black and Stop to black. Choose **None** for instant changes. By default, opening a different deck or version, returning to a service or switching themes freezes the output until you select the blue **Freeze** button or press F. With **Follow** on, these changes go live immediately. Click a Library result or press Enter to open it. Hovering or highlighting a result never changes the audience window. Hidden slides stay private. While following, selecting the next visible slide updates the audience again. The timeline uses section metadata, common English and Filipino cues, then excerpts for long passages without named sections.
 

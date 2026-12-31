@@ -294,7 +294,7 @@ function Presenter({ library, frame, online, displays, warning }: Props) {
       if (e.ctrlKey || e.altKey || e.metaKey) return
       const target = e.target as HTMLElement
       if (e.key === 'Escape') {
-        publish()
+        if (!browse && !target.closest('aside')) publish()
         if (help.current?.open) return
         setBrowse(false)
         target.blur()
@@ -548,7 +548,7 @@ function Presenter({ library, frame, online, displays, warning }: Props) {
           <kbd>F</kbd> Send preview to audience
         </p>
         <p>
-          <kbd>B</kbd> or <kbd>Esc</kbd> Black screen
+          <kbd>B</kbd> or <kbd>Esc</kbd> on the main screen to go to black
         </p>
         <p>
           <ArrowLeft />
