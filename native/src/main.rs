@@ -624,9 +624,16 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
     if e.mods.cmd || e.mods.ctrl || e.mods.alt {
         return false;
     }
-    if s.search.is_some() {
+    if matches!(&e.key, Key::Escape) {
+        s.blackout();
+        if s.search.is_some() {
+            close_library(s, tx);
+        } else {
+            s.jump = None;
+            s.settings_open = false;
+        }
+    } else if s.search.is_some() {
         match &e.key {
-            Key::Escape => close_library(s, tx),
             Key::Enter if matches!(tx.focused(), None | Some("query")) => {
                 if let Some(&(d, p)) = s.results.get(s.cursor) {
                     s.open(d, p)
@@ -661,11 +668,6 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
                     s.go(i);
                 }
             }
-            Key::Escape if s.pending_jump(tx.unix_ms()).is_some() => {
-                s.jump = None;
-                return true;
-            }
-            Key::Escape if s.settings_open => s.settings_open = false,
             Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown
                 if s.settings_open =>
             {

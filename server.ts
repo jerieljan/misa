@@ -206,8 +206,7 @@ server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
             const qr = qrcode(0, 'M')
             qr.addData(url)
             qr.make()
-            // White blocks on black keep the code readable in either terminal theme.
-            console.log(`\x1b[97;40m${qr.createASCII(1, 4)}\x1b[0m`)
+            console.log(qr.createASCII(1, 4))
           }
         }
       }

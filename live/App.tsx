@@ -291,14 +291,17 @@ function Presenter({ library, frame, online, displays, warning }: Props) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.ctrlKey || e.altKey || e.metaKey || help.current?.open) return
+      if (e.ctrlKey || e.altKey || e.metaKey) return
       const target = e.target as HTMLElement
       if (e.key === 'Escape') {
+        publish()
+        if (help.current?.open) return
         setBrowse(false)
         target.blur()
         setCursor(-1)
         return
       }
+      if (help.current?.open) return
       if (target === search.current) {
         if (e.key === 'Enter') choose(Math.max(0, cursor))
         else if (e.key === 'ArrowDown') setCursor(Math.min(results.length - 1, Math.max(0, cursor) + 1))
@@ -545,7 +548,7 @@ function Presenter({ library, frame, online, displays, warning }: Props) {
           <kbd>F</kbd> Send preview to audience
         </p>
         <p>
-          <kbd>B</kbd> Black screen
+          <kbd>B</kbd> or <kbd>Esc</kbd> Black screen
         </p>
         <p>
           <ArrowLeft />
