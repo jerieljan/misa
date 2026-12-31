@@ -20,6 +20,8 @@ extern "C" {
     fn send(frame: &str);
     #[wasm_bindgen(js_namespace = misa, js_name = canOpenSource)]
     pub fn can_open_source() -> bool;
+    #[wasm_bindgen(js_namespace = misa, js_name = enableEditShortcut)]
+    pub fn enable_edit_shortcut(enabled: bool);
     #[wasm_bindgen(js_namespace = misa)]
     fn edit(id: &str, page: usize, source: bool);
     #[wasm_bindgen(js_namespace = misa)]
@@ -159,6 +161,7 @@ pub fn receive(event: &str, data: String) {
                         deck: id,
                         page,
                         part: 0,
+                        theme: s.preferred_theme.for_page(&deck.pages[page]),
                         ..frame
                     })
                 };
@@ -176,6 +179,16 @@ pub fn receive(event: &str, data: String) {
                 next.service = s.service.and_then(restore);
                 if let Some(frame) = restore(s.selected) {
                     next.selected = frame;
+                }
+                next.selected.profile = s.selected.profile;
+                next.selected.theme = s
+                    .preferred_theme
+                    .for_page(&next.deck().pages[next.selected.page]);
+                next.show_hidden = s.show_hidden;
+                for (index, group) in s.collapsed.drain() {
+                    if let Some(id) = next.decks.iter().position(|d| d.id == s.decks[index].id) {
+                        next.collapsed.insert((id, group));
+                    }
                 }
                 next.art = std::mem::take(&mut s.art);
                 next.transition = s.transition;

@@ -106,7 +106,7 @@ On slides that include their own design, **✦ Custom** appears first in the the
 
 Press **H** before navigating to a different reading. Both edit actions freeze playback on this presenter. The audience keeps seeing the last projected page, even if you cancel. Check the updated preview and press **F** when you are ready to show it.
 
-- **Quick edit** (**E**) changes the selected slide's text boxes in this browser tab. Choose **Apply to preview** to review the result. If the text spans several pages, preview starts at the first page. A dot on **Quick edit** marks an override. Open it again and choose **Restore original** to undo it. **Esc** dismisses an unfinished edit. Reloading the tab clears all overrides. Other presenters keep their own copies.
+- **Quick edit** (**E**) changes the selected slide's text boxes in this browser tab. Choose **Apply to preview** or press **⌘Enter** or **Ctrl+Enter** to review the result. If the text spans several pages, preview starts at the first page. A dot on **Quick edit** marks an override. Open it again and choose **Restore original** to undo it. **Esc** dismisses an unfinished edit. Reloading the tab clears all overrides. Other presenters keep their own copies.
 - **Edit source** (**⌘E** or **Ctrl+E**, where the browser allows it) opens the section's Markdown file or the standalone deck in the computer's default Markdown app. Open Misa through localhost or 127.0.0.1 on the server computer to use it. Save the file to refresh all presenters. If a rebuild fails, fix the reported error and save again. Quick edits survive a rebuild only when the original slide still matches at the same position.
 
 ### Present from a phone

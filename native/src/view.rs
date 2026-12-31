@@ -1583,6 +1583,8 @@ fn paging(s: &State, cx: &Cx<State>, width: f32) -> El {
 }
 
 pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
+    #[cfg(target_arch = "wasm32")]
+    super::web::enable_edit_shortcut(s.search.is_none() && !s.settings_open);
     let (w, h) = cx.window_size();
     if s.search.is_some() {
         cx.press_on_return();
@@ -1743,6 +1745,7 @@ fn edit_controls(s: &State) -> El {
                 },
                 |s| super::web::begin_edit(s, false),
             )
+            .press_on_return()
             .help("Edit text in this tab only (E)"),
         );
     }
@@ -1751,6 +1754,7 @@ fn edit_controls(s: &State) -> El {
             button("edit-source", "Edit source", |s| {
                 super::web::begin_edit(s, true)
             })
+            .press_on_return()
             .help("Open Markdown in the default app (Cmd/Ctrl+E)"),
         );
     }
@@ -2028,10 +2032,6 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         .scroll(ScrollSpec::default());
 
     let mut notes = col().px(12.).gap(5.);
-    #[cfg(target_arch = "wasm32")]
-    {
-        notes = notes.child(edit_controls(s));
-    }
     if p.missing_media(f.theme) {
         notes = notes.child(label("Original media omitted", 13., GOLD));
     }
@@ -2042,6 +2042,13 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
         notes = notes.child(label(&p.notes, 14., MUTED).wrap())
     }
     cues = outline(s, cues.child(notes));
+    #[cfg(target_arch = "wasm32")]
+    let cues = col()
+        .min_h(0.)
+        .grow(1.)
+        .gap(6.)
+        .child(edit_controls(s))
+        .child(cues);
     let caption = s
         .live
         .map(|live| {

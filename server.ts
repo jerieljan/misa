@@ -1,5 +1,5 @@
 import { createServer, type ServerResponse } from 'node:http'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, watch } from 'node:fs'
 import { readFile, realpath, stat } from 'node:fs/promises'
@@ -49,8 +49,32 @@ function sendStatus() {
   }
 }
 
+async function openMarkdown(file: string) {
+  const root = await realpath(paths.presentationsDir)
+  const target = await realpath(file)
+  if (!target.startsWith(root + sep) || !target.toLowerCase().endsWith('.md') || !(await stat(target)).isFile())
+    return false
+  if (process.platform === 'darwin') {
+    await promisify(execFile)('open', [target])
+    return true
+  }
+  // Some desktop handlers stay open with the editor. Report immediate launch
+  // failures without making the presenter wait for the editor to close.
+  const windows = process.platform === 'win32'
+  return new Promise<boolean>(resolve => {
+    const child = spawn(windows ? 'explorer.exe' : 'xdg-open', [target], {
+      detached: true, stdio: 'ignore', windowsHide: true,
+    })
+    child.once('error', () => resolve(false))
+    child.once('exit', code => resolve(code === 0 || (windows && code === 1)))
+    child.once('spawn', () => {
+      child.unref()
+      setTimeout(() => resolve(true), 750).unref()
+    })
+  })
+}
+
 const compile = Effect.gen(function* () {
-  buildError = ''
   yield* Effect.tryPromise(() =>
     promisify(execFile)('uv', [
       'run',
@@ -61,8 +85,10 @@ const compile = Effect.gen(function* () {
       '--out',
       paths.outDir,
     ]).catch(error => {
-      const message = String(error.stderr ?? '').split('ValueError: ').at(-1) ?? ''
-      buildError = message.replaceAll(paths.presentationsDir + sep, '').trim().slice(0, 450)
+      const message = String(error.stderr ?? '').split('\nValueError: ').pop() ?? ''
+      buildError = message.startsWith(paths.presentationsDir + sep)
+        ? message.replaceAll(paths.presentationsDir + sep, '').replaceAll(ENGINE_ROOT + sep, '').trim().slice(0, 450)
+        : ''
       throw error
     }),
   )
@@ -80,6 +106,7 @@ const compile = Effect.gen(function* () {
   sources = next
   catalog = JSON.stringify(decks)
   revision++
+  buildError = ''
   failed = false
 })
 await Effect.runPromise(compile)
@@ -197,16 +224,9 @@ server.on('request', async (req, res) => {
       if (value?.revision !== revision) return res.writeHead(409).end()
       const file = sources.get(value.key)
       if (!file) return res.writeHead(404).end()
-      const opened = await Effect.runPromise(Effect.tryPromise(async () => {
-        const root = await realpath(paths.presentationsDir)
-        const target = await realpath(file)
-        if (!target.startsWith(root + sep) || !target.endsWith('.md') || !(await stat(target)).isFile())
-          return false
-        if (process.platform === 'win32')
-          await promisify(execFile)('explorer.exe', [target])
-        else await promisify(execFile)(process.platform === 'darwin' ? 'open' : 'xdg-open', [target])
-        return true
-      }).pipe(Effect.catch(() => Effect.succeed(false))))
+      const opened = await Effect.runPromise(
+        Effect.tryPromise(() => openMarkdown(file)).pipe(Effect.catch(() => Effect.succeed(false))),
+      )
       return res.writeHead(opened ? 204 : 422).end()
     }
     if (value?.black === true && typeof value.transition === 'string') {

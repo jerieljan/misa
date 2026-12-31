@@ -7,16 +7,24 @@ let connection = 0
 let online = false
 let sending = false
 let queued
+const messages = new Map()
+function report(kind, message) {
+  if (message) messages.set(kind, message)
+  else messages.delete(kind)
+  status.textContent = [...messages.values()].join(' ')
+}
+
 let timer
 function noticeForEdit(message) {
   clearTimeout(timer)
-  status.textContent = message
-  timer = setTimeout(() => {
-    if (status.textContent === message) status.textContent = ''
-  }, 5500)
+  report('edit', message)
+  timer = setTimeout(() => report('edit', ''), 5500)
 }
 
 async function edit(id, page, source) {
+  const key = sourceKey(id, page)
+  const retry = 'Library is updating. Try editing again.'
+  if (!key) return noticeForEdit(retry)
   if (!source) {
     quickEdit(id, page, deck => receive('edited', JSON.stringify([deck])))
     return
@@ -24,8 +32,9 @@ async function edit(id, page, source) {
   try {
     const response = await fetch('/api/edit-source', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: sourceKey(id, page), revision }),
+      body: JSON.stringify({ key, revision }),
     })
+    if (response.status === 409) return noticeForEdit(retry)
     if (!response.ok) throw Error()
   } catch {
     noticeForEdit('Could not open Markdown. Check the file and its default app.')
@@ -56,12 +65,13 @@ async function send(frame) {
       })
       if (session !== connection) break
       if (!response.ok) throw Error('Frame rejected')
+      report('output', '')
     }
   } catch {
     if (session !== connection) return
     queued = undefined
     receive('hold', '')
-    status.textContent = 'Could not confirm output. Check the display and try again.'
+    report('output', 'Could not confirm output. Check the display and try again.')
   } finally {
     sending = false
     if (online && queued !== undefined) void send(queued)
@@ -74,6 +84,7 @@ function connect() {
     receive('frame', data)
     if (!online) {
       online = true
+      report('connection', '')
       receive('online', 'true')
     }
   }
@@ -82,13 +93,13 @@ function connect() {
     online = false
     queued = undefined
     receive('online', 'false')
-    if (!display) status.textContent = 'Disconnected. Displays hold their last slide.'
+    if (!display) report('connection', 'Disconnected. Displays hold their last slide.')
   }
   let refresh = 0
   events.addEventListener('status', async event => {
     const state = JSON.parse(event.data)
     receive('displays', String(state.displays))
-    status.textContent = state.failed ? 'Using the previous library. ' + (state.buildError || 'Library build failed.') : ''
+    report('build', state.failed ? 'Using the previous library. ' + (state.buildError || 'Library build failed.') : '')
     if (state.revision !== revision) {
       const request = ++refresh
       try {
@@ -97,12 +108,13 @@ function connect() {
           const updated = load(next.data)
           receive('library', updated.data)
           revision = next.revision
+          report('refresh', '')
           if (!state.failed) noticeForEdit(updated.dropped
             ? 'Changes loaded. Quick edits on changed or moved slides were cleared.'
             : 'Changes loaded in preview.')
         }
       } catch {
-        status.textContent = 'Library refresh failed. Reload the presenter to retry.'
+        if (request === refresh) report('refresh', 'Library refresh failed. Reload the presenter to retry.')
       }
     }
   })
@@ -213,13 +225,16 @@ async function start() {
     artwork: name => art.get(name) || new Uint8Array(0),
     send,
     edit, edited,
+    enableEditShortcut: enabled => { window.misa.editShortcut = enabled },
     canOpenSource: () => !display && ['127.0.0.1', 'localhost'].includes(location.hostname),
     openDisplay: () => window.open('/display', 'misa-display'),
   }
   const runtime = await import(renderer.cpu ? '/misa-cpu.js' : '/misa.js')
   receive = runtime.receive
+  await runtime.default()
   if (window.misa.canOpenSource()) {
     window.addEventListener('keydown', event => {
+      if (!window.misa.editShortcut || document.querySelector('#edit').open) return
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&
           event.key.toLowerCase() === 'e') {
         event.preventDefault()
@@ -228,7 +243,6 @@ async function start() {
       }
     }, true)
   }
-  await runtime.default()
   document.title = display ? 'Misa · Audience' : 'Misa'
   notice.textContent = ''
   connect()

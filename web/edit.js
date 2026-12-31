@@ -27,9 +27,9 @@ export function edited(id, page) {
 }
 
 export function quickEdit(id, page, publish) {
-  const deck = decks.get(id)
-  const slide = deck.slides[page]
-  if (!slide.boxes.length || dialog.open) return
+  const deck = decks?.get(id)
+  const slide = deck?.slides[page]
+  if (!slide?.boxes.length || dialog.open) return
   const key = id + ':' + page
   const original = overrides.get(key)?.original ?? JSON.stringify(slide)
   current = { deck, slide, page, key, original, publish }
@@ -55,6 +55,7 @@ export function quickEdit(id, page, publish) {
 
 dialog.querySelector('form').onsubmit = event => {
   event.preventDefault()
+  if (dialog.querySelector('#apply').disabled) return
   const { deck, slide, page, key, original, publish } = current
   const boxes = []
   for (const input of fields.elements) {
@@ -63,7 +64,9 @@ dialog.querySelector('form').onsubmit = event => {
       input.reportValidity()
       return
     }
-    boxes.push(input.value.split('\n'))
+    const lines = input.value.split('\n')
+    const hasText = line => line.trim()
+    boxes.push(lines.slice(lines.findIndex(hasText), lines.findLastIndex(hasText) + 1))
   }
   slide.boxes = boxes
   if (JSON.stringify(slide) === original) overrides.delete(key)
@@ -83,12 +86,18 @@ dialog.onclose = () => { current = undefined }
 
 // Rune listens on the window. Keep typing and Escape inside the modal.
 for (const name of ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut']) {
-  window.addEventListener(name, event => {
-    if (dialog.open) event.stopImmediatePropagation()
-  }, true)
+  dialog.addEventListener(name, event => event.stopPropagation())
 }
+dialog.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.isComposing) {
+    event.preventDefault()
+    if (!event.repeat && !dialog.querySelector('#apply').disabled)
+      dialog.querySelector('form').requestSubmit()
+  }
+})
 
 export function sourceKey(id, page) {
-  const deck = decks.get(id)
+  const deck = decks?.get(id)
+  if (!deck?.slides[page]) return null
   return deck.format === 'collection/1' ? id + '/' + deck.slides[page].sectionId : id
 }
