@@ -1,0 +1,11 @@
+{
+  "format": "theme/2",
+  "name": "Sunday",
+  "extends": "library:dusk",
+  "background": "#281C34",
+  "accent": "#F4C8FF",
+  "set": {
+    "song": "paper",
+    "announcement": "ink"
+  }
+}

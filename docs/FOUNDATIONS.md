@@ -88,3 +88,13 @@ Original presentations are outside Git. Deleting one cannot be undone with Git. 
 ## Evolving the project
 
 Keep the reasoning for durable decisions here, exact syntax in [FORMAT.md](FORMAT.md) and extraction details in the source library’s import records. For an incompatible change to `presentation/1`, define a new format version and a migration path. Check the result against a plain deck, a repeated section, a bilingual slide, two independent variations and a service with hidden slides and presenter notes.
+
+## Theme design
+
+Communities own their words, artwork and visual choices. The same collection can serve multiple seasons. A slide design describes its purpose and box order. A library theme assigns those boxes to measured regions and chooses type and paint. Event-specific cues stay with the slide. Keep Paper and Ink available even when the library has no working themes.
+
+Prefer adding reusable capabilities to the public [theme format](FORMAT.md#compose-a-theme-or-set) when building a new preset. Keep theme files declarative and resolve inheritance during compilation. A set belongs to the operator. Resolve it once for the selected deck kind and send the resulting theme and measured page to the audience. Never transmit private notes, source paths or the rest of the deck.
+
+Review the text and each distinct measured layout separately. A seasonal palette should trigger a contrast check without invalidating an unchanged page turn. Rehearse service layouts in the venue because the automated audit covers songs.
+
+The current renderer caches still backgrounds and can sleep between changes. Future motion support should preserve manual timing, provide an operator-controlled static fallback, keep text legible throughout and stop on blackout. Measure idle and transition costs on CPU and GPU before enabling continuous animation. Moving backgrounds and a visual editor remain future work.

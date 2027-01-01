@@ -3,6 +3,9 @@ use super::{Frame, State, view};
 use rune::{App, Env, Key, KeyEvent};
 use serde_json::{Value, json};
 
+#[path = "../sha256.rs"]
+mod sha256;
+
 fn describe(s: &State, f: Frame) -> Value {
     let deck = &s.decks[f.deck];
     let p = &deck.pages[f.page];
@@ -114,14 +117,18 @@ fn certify(s: &State) {
     for deck in s.decks.iter().filter(|d| d.kind == "song") {
         for p in &deck.pages {
             for (preset, profile) in Profile::PRESETS {
-                for theme in Theme::STANDARD
+                for selection in Theme::STANDARD
                     .into_iter()
                     .chain(super::library_theme::all())
                 {
+                    let theme = selection.for_page(p);
                     let parts = pages(p, theme, profile);
                     let mut issues = std::collections::BTreeSet::new();
                     let mut rendered = vec![];
                     let mut metrics = vec![];
+                    let mut geometry = sha256::Sha256::new();
+                    let area = theme.area(p.card, p.boxes.len() > 10);
+                    let font = p.font_theme(theme);
                     if p.missing_media(theme) {
                         issues.insert("Original media omitted");
                     }
@@ -133,6 +140,17 @@ fn certify(s: &State) {
                     for (index, part) in parts.iter().enumerate() {
                         if let Some(message) = part.warning(p, profile) {
                             issues.insert(message);
+                        }
+                        // Hash the actual page breaks, text, positions and typography.
+                        // Theme IDs, paint and unrelated engine changes are immaterial.
+                        geometry.update(&serde_json::to_vec(&part.lines).unwrap());
+                        for line in &part.lines {
+                            let style = line.style(font, 1.);
+                            let width = rune_text::advance(&line.value, style);
+                            let left = line
+                                .x
+                                .unwrap_or(area.left + area.horizontal * (area.width - width));
+                            geometry.update(format!("{style:?}/{left}/{width}\n").as_bytes());
                         }
                         let lines = part.body_lines().collect::<Vec<_>>();
                         if lines.is_empty() && !p.body.is_empty() {
@@ -168,8 +186,8 @@ fn certify(s: &State) {
                     }
                     println!(
                         "{}",
-                        json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"theme":theme.id(),
-                        "preset":preset,"fixed":p.mode==Mode::Fixed,"parts":metrics,"issues":issues})
+                        json!({"deck":deck.id,"slide":p.number,"hidden":p.hidden,"theme":selection.id(),
+                        "preset":preset,"fixed":p.mode==Mode::Fixed,"parts":metrics,"issues":issues,"geometry":geometry.finish_hex()})
                     );
                 }
             }

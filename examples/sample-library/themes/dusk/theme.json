@@ -1,0 +1,22 @@
+{
+  "format": "theme/2",
+  "name": "Dusk",
+  "extends": "ink",
+  "background": "#101D34",
+  "text": "#FFF9EE",
+  "accent": "#FFCF87",
+  "refrain": "#FFE4BC",
+  "surface": "glow",
+  "layouts": {
+    "dialogue": [
+      { "rect": [80, 96, 636, 640], "size": 76, "align": "left", "label": true },
+      { "rect": [800, 96, 720, 640], "size": 92, "weight": 620, "align": "left" }
+    ],
+    "readings": [
+      { "rect": [100, 172, 1370, 590], "size": 88, "align": "left" },
+      { "rect": [100, 50, 1370, 112], "size": 46, "align": "left", "label": true }
+    ],
+    "response": "response",
+    "acclamation": "verse"
+  }
+}

@@ -188,3 +188,41 @@ Our Community Gathering
 For a response or verse, set `lines` to an array of strings for alternate body breaks. Misa checks every word and punctuation mark against the source. A quick edit takes priority over the alternate breaks. Other themes use the original boxes.
 
 Restart the server and reload both tabs after changing themes. For desktop, compile the library again and restart Misa. Choose **Library · Evening** from the theme menu. The [launch guide](../README.md#themes) covers switching and projection. No player rebuild is needed. The legacy React presenter and portable viewer use their own themes.
+
+### Compose a theme or set
+
+Keep an existing four-template manifest as it is. Use `"format": "theme/2"` for new compositions, type choices and sets. Start by copying [Dusk](../examples/sample-library/themes/dusk/theme.json) into your library. The following example uses Ink's typography and places two speakers side by side.
+
+```json
+{
+  "format": "theme/2",
+  "name": "Violet",
+  "extends": "ink",
+  "background": "#281C34",
+  "accent": "#F4C8FF",
+  "layouts": {
+    "dialogue": [
+      { "rect": [80, 96, 636, 640], "size": 76, "align": "left", "label": true },
+      { "rect": [800, 96, 720, 640], "size": 92, "weight": 620, "align": "left" }
+    ]
+  },
+  "set": { "song": "paper", "announcement": "ink" }
+}
+```
+
+Choose **Set · Violet** to use Violet on services, Paper on songs and Ink on announcements. A sung response inside a service stays in the service theme. Each key matches a deck's `kind`. Values are standard IDs such as `paper`, `ink`, `service` for Custom, or full library IDs such as `library:dusk`. A route uses only the target's appearance. Missing targets produce a build warning and use the set's appearance. Choosing another theme replaces the set. The operator's selection controls playback.
+
+#### Create variations
+
+- Omit `extends` and supply the same colors as the original format, or extend `paper` or `ink` for their Inter layout, solid base color and bold refrains. The built-in themes retain their gradients.
+- To reuse a local theme, set `extends` to its full library ID. That parent may itself use Paper or Ink. A second library parent, a cycle or a missing base makes the variant invalid. The compiler resolves styles before playback. The child needs its own name. Routes and slide cues belong to the individual theme.
+- Colors override one field at a time. Set `refrain` explicitly if it should change with `text`. Layouts merge by design. Use `null` to remove an inherited mapping. A child can supply its own `portrait.jpg` or reuse the parent's packaged image.
+- Choose `solid` or `glow` for `surface`. The `font` choices are `inter`, `serif` (Source Serif 4), `bitter` and `lexend` (Lexend Deca). Fixed placements retain Inter. An optional `area` rectangle replaces the ordinary text area, including lyrics and cards. Allow at least 480 × 270 units. Check long lines and title placement on each preset.
+
+#### Place text regions
+
+Each entry in a design's array takes one source box in order. Set `rect` to four whole numbers giving left, top, width and height on the 1600 × 900 canvas. Regions must be at least 32 units on each side, must not overlap and must end by y = 840. The bottom strip holds the footer. Use 1–8 regions. Misa falls back to ordinary text if the box count differs or the slide has a separate heading. The same restrictions on slide types and explicit layouts apply as for the four templates above.
+
+Set `size` to 24–220 units. Misa shrinks text to fit the region. Optional `weight` ranges from 200 to 900 and defaults to 480. Use `left`, `center` (default) or `right` for `align`. A short heading or speaker cue can use `label: true` to take the accent color and stay outside body scaling and line counts. Keep at least one body region. Rehearse labels and body text from the back of the room.
+
+The compiler skips invalid manifests and reports the path. Unknown fields in version 2 are errors. Check the compiled `themes.json` for the expected IDs. Run the [song audit](READABILITY.md) and rehearse service slides separately. Check every language, the longest response, missing artwork, black pauses, a song and the return to the service.

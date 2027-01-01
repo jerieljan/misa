@@ -23,6 +23,7 @@ pub struct Deck {
     pub terms: String,
 }
 pub struct Page {
+    pub kind: String,
     pub terms: String,
     pub layouts: super::layout::Cache,
     pub mode: super::layout::Mode,
@@ -218,6 +219,7 @@ pub fn parse(values: Vec<Value>) -> Vec<Deck> {
                 }
             }
             pages.push(Page {
+                kind: field(&deck, "kind"),
                 layouts: Default::default(),
                 projected: None,
                 mode: match slide["layout"].as_str() {

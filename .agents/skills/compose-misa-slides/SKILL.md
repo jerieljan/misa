@@ -68,6 +68,14 @@ Use these words only as examples. Keep phrases on separate lines and leave a bla
 
 Put one optional `<!-- slide {...} -->` cue at the start of a slide. Use `notes` for the operator, `hidden: true` for each skipped alternative and `{"type":"no-text","design":"black"}` for a black pause. Preserve intentional breaks. Ordinary lyrics are responsive. Check fixed layouts and multiple boxes for clipping.
 
+## Choose and rehearse a theme
+
+Read the library's `themes/*/theme.json` manifests and `docs/FORMAT.md` under `MISA`. Keep event wording and dates with the slide. Use a slide's `themes` map keyed by the full ID, for example `library:evening`. Check title prefixes and focus words against the opening text. Alternate response or verse lines must preserve every word and punctuation mark. Keep instructions in private notes. Check the result with Paper and Ink as well as the intended theme.
+
+For a new visual variation, consider a version 2 theme that extends an existing design. Match text regions to source boxes in order. Keep artwork approved for public projection. The title and list templates use a local 16:9 `portrait.jpg` beside the manifest. Check the fallback without the image and verify contrast over the actual artwork. Keep private originals out of the package.
+
+The operator chooses a theme or set in the presenter. A deck's theme suggestion does not activate it. Check the set's routing by deck kind, including the return from a song. After a manifest change, restart the server and reload both tabs or rebuild the library and restart the desktop app.
+
 ## Check the result
 
 With `MISA` and `LIBRARY` set to the confirmed paths, build the selected library. For a read-only review, replace `"$LIBRARY/dist"` in both commands with the same temporary output directory.
@@ -79,11 +87,11 @@ uv run "$MISA/tools/presentations.py" build --source "$LIBRARY/presentations" --
 
 Use the output’s `catalog.json` to locate the current compiled decks. Old files can remain after a rename. Compare the expanded sequence, repeats, box order and hidden alternatives with the supplied running order. Report any missing or extra content.
 
-For song changes, follow `docs/READABILITY.md` in Misa. Set `SONG_ID` to the changed arrangement ID, repeat `--inspect` for multiple songs, or omit `--inspect "$SONG_ID"` to check every song in the library. This command rebuilds the library and writes a report.
+Check compiler warnings and confirm the expected IDs in the output’s `themes.json`. For theme or song changes, follow `docs/READABILITY.md` in Misa. Set `SONG_ID` to the changed arrangement ID, repeat `--inspect` for multiple songs, or omit `--inspect "$SONG_ID"` to check every song in the library. This command rebuilds the library and writes a report.
 
 ```sh
 : "${MISA:?Set the Misa checkout path}" "${LIBRARY:?Set the target library path}" "${SONG_ID:?Set the song arrangement ID}"
 node "$MISA/tools/certify.mjs" --data "$LIBRARY" --out "$LIBRARY/dist" --inspect "$SONG_ID" --check
 ```
 
-Use the presenter instructions in Misa’s `README.md` to rehearse with `--data "$LIBRARY"`. Check neighboring slides, page turns, service jumps and the audience view. Verify notes stay private. The portable viewer contains notes and hidden slides, so keep it with the operator. Record editorial approval only after an attributed review. Summarize changes, checks run and any remaining content or display questions.
+Use the presenter instructions in Misa’s `README.md` to rehearse with `--data "$LIBRARY"`. Check neighboring slides, page turns, service jumps and the audience view. Verify notes stay private. The portable viewer contains notes and hidden slides, so keep it with the operator. Record editorial and layout approvals only after an attributed review of each. A passing audit alone grants neither. Summarize changes, checks run and any remaining content or display questions.

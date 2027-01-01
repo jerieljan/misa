@@ -114,10 +114,17 @@ fn menu_style() -> PopupMenuStyle {
 }
 
 fn theme_picker(s: &State) -> El {
-    let current = s.selected.theme;
+    let current = match s.preferred_theme {
+        Theme::Library(i) if !super::library_theme::get(i).set.is_empty() => s.preferred_theme,
+        _ => s.selected.theme,
+    };
     let custom = Theme::Service;
     let available = super::service::has_design(&s.deck().pages[s.selected.page]);
-    let name = current.name();
+    let name = if current == s.selected.theme {
+        current.name().to_owned()
+    } else {
+        format!("{} · {}", current.name(), s.selected.theme.name())
+    };
     let mut picker = control_frame("theme", &format!("Theme: {name}"))
         .has_popup(HasPopup::Menu)
         .press_on_return()
@@ -141,7 +148,13 @@ fn theme_picker(s: &State) -> El {
             if super::library_theme::all().len() > 0 {
                 menu = menu
                     .items(super::library_theme::all().map(|theme| {
-                        PopupItem::new(theme.id(), format!("Library · {}", theme.name()))
+                        let group = match theme {
+                            Theme::Library(i) if !super::library_theme::get(i).set.is_empty() => {
+                                "Set"
+                            }
+                            _ => "Library",
+                        };
+                        PopupItem::new(theme.id(), format!("{group} · {}", theme.name()))
                             .checked(theme == current)
                     }))
                     .separator();

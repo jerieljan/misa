@@ -31,31 +31,43 @@ From the project root, run the following after changing content, fonts, themes o
 bun run certify
 ```
 
-This rebuilds the Markdown library, measures every song version including hidden slides, and writes a review queue (`dist/READABILITY.md`) and per-page measurements (`dist/readability.json`). These local files describe the last run. Rebuild them before relying on a status. Use `bun run certify --check` to return a failing exit code for automated problems or expired reviews. Unreviewed versions that pass automation do not fail this command.
+This rebuilds the Markdown library, measures every song version including hidden slides, and writes a review queue (`dist/READABILITY.md`) and per-page measurements (`dist/readability.json`). These local files describe the last run. Rebuild them before relying on a status. Use `bun run certify --check` to fail on automated problems or expired approvals. Pending reviews and editorial holds alone pass this command.
 
-The audit checks each song slide with all four presets across the 14 standard Rune themes and every compiled library theme. It checks the measured bounds, visible line count, minimum size, empty pages, word order and completeness, inseparable boxes and omitted media. It flags responsive text more than 15% below target for consistency review. It sends each projected part through the same serialization and decoding code used by the browser and compares the resulting lines. It cannot measure viewing distance, room lighting, contrast on a particular panel or the musical timing of a turn. Adding or removing a library theme or changing its colors changes the approval fingerprint. Custom profiles and the legacy React and portable viewers are outside this certification.
+The audit checks each song slide with all four presets across the 14 standard Rune themes and every compiled library theme. It checks the measured bounds, visible line count, minimum size, empty pages, word order and completeness, inseparable boxes and omitted media. It flags responsive text more than 15% below target for consistency review. It sends each projected part through the same serialization and decoding code used by the browser and compares the resulting lines. It cannot measure viewing distance, room lighting, contrast on a particular panel or the musical timing of a turn. Custom profiles and the legacy React and portable viewers are outside this certification.
+
+A theme set is measured with its song route. The report separately flags library text, accent and refrain colors below 4.5:1 against the base background. These warnings do not expire approvals or fail `--check`. Check glow, artwork and panel contrast in person.
 
 | Status | Meaning |
 | --- | --- |
 | Needs review | At least one automated check failed. The queue identifies the affected logical slides. |
 | Editorial follow-up | The version passed automation. A reviewer flagged a page turn, wording or an arrangement cue. Check the listed slides before approval. |
-| Passes automated checks | All measured configurations pass. Editorial approval is pending or expired. |
-| Certified | The current version passes and has a recorded editorial review. |
+| Passes automated checks | All measured configurations pass. One or more approvals are pending or expired. |
+| Certified | The current version passes, its editorial review is current, and every measured responsive layout has approval. |
 | Fixed layout | Every slide is fixed. Bounds still matter, and responsive certification does not apply. |
 
 ## Review one version
 
-1. Select an ID from the queue. Compare the source with the intended arrangement. Check repeats, section order, translations, hidden cues and notes. Keep each variant independent.
-2. Run `bun run certify --inspect sample-at-this-table`, substituting the selected ID. The output groups identical text layouts and lists the themes and presets that produce each one. A slash marks a line break and a double bar marks a page turn. Check each distinct turn against the sung phrases. Inspect cards, visual layouts and flagged pages in Misa.
+1. Find the song version ID in the catalog. Compare the source with the intended arrangement. Check repeats, section order, translations, hidden cues and notes. Review each song version independently.
+2. Run `bun run certify --inspect sample-at-this-table`, substituting the selected ID. The output groups matching measured layouts on each slide and lists the themes and presets that use them. A slash marks a line break and a double bar marks a page turn. Check each distinct turn against the sung phrases. Inspect cards, visual layouts and flagged pages in Misa.
 3. Edit only the affected source. Preserve words, punctuation and mandatory slide breaks. Refer uncertain translations or timing to someone familiar with the arrangement.
-4. When the review is complete, record who approved it. Replace both placeholders in the command below. Repeat `--approve` for multiple reviewed versions.
+4. When both reviews are complete, record who approved them. Replace both placeholders in the command below. Repeat `--approve` for multiple reviewed versions.
 
 ```sh
 bun run certify --approve SONG-ID --reviewer "Reviewer name"
 ```
 
-The command refuses failed versions and wholly fixed decks. After you resolve a concern, approval removes that version from the editorial queue (`library/readability-holds.json`). Commit the queue and approval record (`library/readability-approvals.json`) with the reviewed changes.
+The combined command refuses versions with automated failures and wholly fixed decks. To sign off on the arrangement separately, use `--approve-editorial SONG-ID`. This clears any hold for that version from `library/readability-holds.json`. It also works for wholly fixed decks or versions with open automated issues.
 
-Each decision identifies the reviewer and the exact compiled version, rendering inputs and measured results. Changes to those inputs expire approvals. The Markdown queue lists current automated failures and editorial concerns that match the current version. The full JSON audit and `--inspect` retain expired approvals and earlier concerns with their original slide numbers. A song missing from the queue may still need editorial approval. The `--check` exit code covers automated failures and expired approvals. Editorial follow-up alone does not fail it.
+Use `--approve-layout SONG-ID` to approve every responsive layout in a passing version, `--approve-layout SONG-ID:SLIDE` to approve all responsive layouts on one slide, or copy a full `SONG-ID:SLIDE:GEOMETRY` selector from `--inspect` to approve a single measured layout. Supply `--reviewer` with each command. A layout with an automated failure cannot be approved. Layout approval leaves editorial holds open. Keep the hold queue and `library/readability-approvals.json` with the reviewed library.
+
+An editorial approval expires when the compiled deck changes. Layout approvals cover matching measured text, positions, page breaks and typography on the reviewed slide. A color change or a new theme that uses the same measured layout keeps that approval. A newly introduced layout is pending. If a previously reviewed configuration changes to an unapproved layout, the report identifies the affected slide and `--check` fails. Removing a configuration does not require a new review. The Markdown queue shows failures, holds and expiry reasons. Use the JSON audit or `--inspect` to see outstanding review coverage.
 
 For a mixed deck, the report lists fixed slides separately. Review these visually, since the responsive line limit does not apply to them.
+
+## Migrate older approvals
+
+Keep a separate copy of the executable that produced the review before building a new Misa release. Run `bun run certify --data /path/to/library --migrate-approvals --legacy-bin /path/to/old-misa` with that trusted copy. The command runs the historical audit with the original-format themes only. It also checks for approvals recorded before any library themes were added.
+
+An exact match of the historical engine, compiled deck, palette list and audit rows recovers the editorial review. The ledger retains the old fingerprint, reviewer and date. An unmatched approval remains unresolved. If the original executable is unavailable, review the current version explicitly.
+
+Historical measurements omit positions and font identity. Review the current layouts with `--inspect` and record them with `--approve-layout`. You can do this before or after migration. Migration preserves any current layout decisions and never grants new ones. The current audit still measures every theme and preset.

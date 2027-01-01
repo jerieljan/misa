@@ -35,13 +35,23 @@ impl Line {
         let px = self.size * scale;
         let style = TextStyle::new(px, self.weight);
         let label = self.minor || self.heading;
-        if matches!(theme, Theme::Library(_) | Theme::Unavailable) {
+        let library_font = match theme {
+            Theme::Library(i) => crate::library_theme::get(i).font.as_deref(),
+            _ => None,
+        };
+        if matches!(theme, Theme::Library(_) | Theme::Unavailable) && library_font != Some("inter")
+        {
             return style
-                .family(Family::Named("Source Serif 4"))
+                .family(Family::Named(match library_font {
+                    Some("bitter") => "Bitter",
+                    Some("lexend") => "Lexend Deca",
+                    _ => "Source Serif 4",
+                }))
                 .optical_size(self.size)
                 .tracking(if self.minor { 0.06 } else { -0.015 } * px);
         }
-        if theme.plain()
+        if library_font == Some("inter")
+            || theme.plain()
             || self.x.is_some()
             || (label
                 && matches!(

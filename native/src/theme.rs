@@ -115,18 +115,34 @@ impl Theme {
         })
     }
     pub fn for_page(self, page: &Page) -> Self {
-        if self == Self::Service && !crate::service::has_design(page) {
+        // Resolve exactly once. A route selects the target's appearance, never its routes.
+        let theme = match self {
+            Self::Library(i) => crate::library_theme::get(i)
+                .set
+                .get(&page.kind)
+                .and_then(|id| Self::parse(id))
+                .unwrap_or(self),
+            _ => self,
+        };
+        if theme == Self::Service && !crate::service::has_design(page) {
             Self::Ink
         } else {
-            self
+            theme
         }
     }
 
     pub fn plain(self) -> bool {
         matches!(self, Self::Paper | Self::Ink | Self::Service)
+            || matches!(self, Self::Library(i) if crate::library_theme::get(i).plain)
     }
 
     pub fn layout_key(self, page: &Page) -> Self {
+        if let Self::Library(i) = self {
+            let spec = crate::library_theme::get(i);
+            if spec.area.is_some() || spec.font.as_deref() != Some("inter") {
+                return self;
+            }
+        }
         if self.plain() && !crate::service::active(page, self) {
             Self::Paper
         } else {
@@ -166,7 +182,26 @@ impl Theme {
                 vertical: 0.5,
                 leading: 1.34,
             },
-            Self::Library(_) | Self::Unavailable => TextArea {
+            Self::Library(i) => {
+                let spec = crate::library_theme::get(i);
+                let mut area = if spec.plain {
+                    Self::Paper
+                } else {
+                    Self::Unavailable
+                }
+                .area(card, dense);
+                if let Some([left, top, width, height]) = spec.area {
+                    area = TextArea {
+                        left,
+                        top,
+                        width,
+                        height,
+                        ..area
+                    };
+                }
+                area
+            }
+            Self::Unavailable => TextArea {
                 left: 92.,
                 top: 70.,
                 width: 1416.,

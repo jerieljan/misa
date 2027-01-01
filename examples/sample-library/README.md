@@ -14,6 +14,10 @@ In the browser or desktop presenter, select **Custom** on a designed slide to se
 
 For a closer look at the hierarchy, open [Call and Response](presentations/service/new-roman-missal/sections/preface-dialogue.md). This one section contains three slides separated by `---`. Each slide uses `<!-- box -->` to separate the leader’s prompt from the group’s response. The collection sets the default design to `missal`, the section selects `dialogue`, and each slide supplies its footer.
 
+## Try a theme set
+
+Choose **Set · Sunday** and open **Rehearsal Responses → Call and Response**. The prompt and response occupy separate columns. Switch to **Set Out Another Chair** and check that the song uses Paper. Press **R** to restore the same service slide in Sunday. Compare it with **Library · Dusk**. [Sunday](themes/sunday/theme.json) inherits [Dusk’s layouts](themes/dusk/theme.json), changes the palette and assigns themes by deck kind. Choosing Paper or Ink directly turns off the set.
+
 ## Compare the songs
 
 | Example | What to look for |

@@ -354,18 +354,114 @@ def public_portrait(path):
         return output.getvalue()
 
 
+PALETTE = ("background", "text", "accent", "refrain")
+BUILTINS = {"paper", "ink", "service", "advent", "contrast", "olive", "adoration", "vigil",
+            "ember", "parol", "spring", "lent", "marian", "missal", "gaudete"}
+
+
+def rectangle(rect, bottom):
+    if not isinstance(rect, list) or len(rect) != 4 or any(type(n) is not int for n in rect):
+        raise ValueError("expected [left, top, width, height] in whole units")
+    x, y, w, h = rect
+    if min(x, y) < 0 or min(w, h) < 32 or x + w > 1600 or y + h > bottom:
+        raise ValueError(f"rectangle outside 1600 × {bottom}")
+    return rect
+
+
+def regions(layout):
+    if not isinstance(layout, list) or not 1 <= len(layout) <= 8:
+        raise ValueError("expected one region per box (1–8)")
+    result = []
+    for region in layout:
+        if not isinstance(region, dict) or region.keys() - {"rect", "size", "align", "weight", "label"}:
+            raise ValueError("invalid region fields")
+        x, y, w, h = rectangle(region["rect"], 840)
+        for previous in result:
+            a, b, c, d = previous["rect"]
+            if x < a + c and a < x + w and y < b + d and b < y + h:
+                raise ValueError("overlapping text regions")
+        size, weight = region["size"], region.get("weight", 480)
+        align, label = region.get("align", "center"), region.get("label", False)
+        if (type(size) is not int or not 24 <= size <= 220 or type(weight) is not int
+                or not 200 <= weight <= 900 or type(label) is not bool):
+            raise ValueError("invalid region size, weight or label")
+        result.append(dict(rect=region["rect"], size=size, weight=weight, label=label,
+                           align={"left": 0, "center": 0.5, "right": 1}[align]))
+    if all(region["label"] for region in result):
+        raise ValueError("at least one region must contain body text")
+    return result
+
+
+def compile_theme(key, spec, parent):
+    v2 = spec.get("format", "theme/1") == "theme/2"
+    if not v2 and (spec.get("format", "theme/1") != "theme/1" or "extends" in spec):
+        raise ValueError("expected theme/2 for inheritance")
+    name = spec["name"].strip()
+    if not name or len(name) > 32 or not name.isprintable():
+        raise ValueError("expected a short display name")
+    theme = {**parent, "id": key, "name": name, "portrait": ""}
+    if parent.get("portrait"):
+        theme["portraitFrom"] = parent["id"]
+    for field in PALETTE:
+        if field not in spec and field in theme:
+            continue
+        if field == "refrain" and field not in spec:
+            theme[field] = theme["text"]
+            continue
+        color = spec[field]
+        if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise ValueError(f"invalid {field} color")
+        theme[field] = int(color[1:], 16)
+    layouts = spec.get("layouts", {})
+    if not isinstance(layouts, dict):
+        raise ValueError("layouts must be an object")
+    theme["layouts"] = dict(parent.get("layouts", {}))
+    for design, layout in layouts.items():
+        if design not in DESIGNS - {"poster", "black", "products"}:
+            raise ValueError(f"invalid design {design}")
+        if layout in ("title", "list", "response", "verse"):
+            theme["layouts"][design] = layout
+        elif v2 and layout is None:
+            theme["layouts"].pop(design, None)
+        elif v2:
+            theme["layouts"][design] = regions(layout)
+        else:
+            raise ValueError(f"invalid layout for {design}")
+    if v2:
+        theme["format"] = "theme/2"
+        unknown = spec.keys() - set(PALETTE) - {"name", "format", "extends", "layouts", "font",
+                                                "surface", "area", "set"}
+        if unknown:
+            raise ValueError(f"unknown theme fields {sorted(unknown)}")
+        for field, choices in (("font", ("inter", "serif", "bitter", "lexend")),
+                               ("surface", ("solid", "glow"))):
+            if field in spec:
+                if spec[field] not in choices:
+                    raise ValueError(f"invalid {field}")
+                theme[field] = spec[field]
+        if "area" in spec:
+            area = rectangle(spec["area"], 900)
+            if area[2] < 480 or area[3] < 270:
+                raise ValueError("area must be at least 480 × 270")
+            theme["area"] = area
+        routes = spec.get("set", {})
+        if not isinstance(routes, dict) or any(not ID.fullmatch(k) or not isinstance(v, str)
+                                              for k, v in routes.items()):
+            raise ValueError("expected a theme ID for each deck kind")
+        theme["set"] = routes
+    return theme
+
+
 def public_themes(directory):
     """Only package public style fields and the named JPEG. Never publish the source tree."""
     if directory.is_symlink() or not directory.is_dir():
         return []
-    result = []
-    names = set()
-    remaining = 16 * 1024 * 1024
     try:
         folders = sorted(directory.iterdir())
     except OSError as exc:
         print(f"Ignoring {directory}: {exc}", file=sys.stderr)
         return []
+    specs = {}
     for folder in folders:
         if (folder.name == "service" or folder.is_symlink() or not folder.is_dir()
                 or not ID.fullmatch(folder.name) or len(folder.name) > 64):
@@ -375,28 +471,38 @@ def public_themes(directory):
             continue
         try:
             spec = json.loads(theme_bytes(manifest, 16384))
-            name = spec["name"].strip()
-            if not name or len(name) > 32 or not name.isprintable():
-                raise ValueError("expected a short display name")
-            if name.casefold() in names:
+            if not isinstance(spec, dict):
+                raise ValueError("expected a theme object")
+            specs["library:" + folder.name] = (manifest, spec)
+        except (ValueError, OSError, RecursionError) as exc:
+            print(f"Ignoring {manifest}: {exc}", file=sys.stderr)
+
+    compiled = {}
+    names = set()
+    remaining = 16 * 1024 * 1024
+    # Compile independent packs first. Library variants may only use an independent base.
+    def has_library_parent(key):
+        base = specs[key][1].get("extends")
+        return isinstance(base, str) and base.startswith("library:")
+
+    for key in sorted(specs, key=has_library_parent):
+        manifest, spec = specs[key]
+        try:
+            base = spec.get("extends")
+            parent = {}
+            if base in ("paper", "ink"):
+                text = 0 if base == "paper" else 0xffffff
+                parent = dict(background=0xffffff - text, text=text, accent=text, refrain=text,
+                              plain=True, font="inter", surface="solid")
+            elif base is not None:
+                if base not in compiled or has_library_parent(base):
+                    raise ValueError(f"missing or nested base {base}")
+                parent = compiled[base]
+            theme = compile_theme(key, spec, parent)
+            name = theme["name"].casefold()
+            if name in names:
                 raise ValueError(f"duplicate theme name {name}")
-            theme = {"id": "library:" + folder.name, "name": name}
-            for key in ("background", "text", "accent", "refrain"):
-                color = spec.get(key, spec["text"]) if key == "refrain" else spec[key]
-                if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-                    raise ValueError(f"invalid {key} color")
-                theme[key] = int(color[1:], 16)
-            layouts = spec.get("layouts", {})
-            if not isinstance(layouts, dict):
-                raise ValueError("layouts must be an object")
-            for design, layout in layouts.items():
-                if design not in DESIGNS - {"poster", "black", "products"} or layout not in (
-                    "title", "list", "response", "verse"
-                ):
-                    raise ValueError(f"invalid layout for {design}")
-            theme["layouts"] = layouts
-            theme["portrait"] = ""
-            portrait = folder / "portrait.jpg"
+            portrait = manifest.with_name("portrait.jpg")
             if remaining and not portrait.is_symlink() and portrait.is_file():
                 try:
                     data = public_portrait(portrait)
@@ -404,13 +510,19 @@ def public_themes(directory):
                         raise ValueError("library portraits exceed 16 MiB")
                     remaining -= len(data)
                     theme["portrait"] = base64.b64encode(data).decode("ascii")
+                    theme.pop("portraitFrom", None)
                 except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
                     print(f"Ignoring {portrait}: {exc}", file=sys.stderr)
-            names.add(name.casefold())
-            result.append(theme)
+            names.add(name)
+            compiled[key] = theme
         except (AttributeError, KeyError, TypeError, ValueError, OSError, RecursionError) as exc:
             print(f"Ignoring {manifest}: {exc}", file=sys.stderr)
-    return result
+    for key, theme in compiled.items():
+        for kind, target in list(theme.get("set", {}).items()):
+            if target not in BUILTINS and target not in compiled:
+                print(f"Ignoring {key} route for {kind}: missing theme {target}", file=sys.stderr)
+                del theme["set"][kind]
+    return [compiled[key] for key in sorted(compiled)]
 
 
 def build(root, out, *, markdown_only=False):

@@ -14,15 +14,35 @@ pub struct Definition {
     pub refrain: u32,
     layouts: HashMap<String, Template>,
     portrait: String,
+    #[serde(rename = "portraitFrom")]
+    portrait_from: Option<String>,
+    #[serde(default)]
+    pub plain: bool,
+    pub font: Option<String>,
+    surface: Option<String>,
+    pub area: Option<[f32; 4]>,
+    #[serde(default)]
+    pub set: HashMap<String, String>,
 }
 
-#[derive(Clone, Copy, serde::Deserialize)]
+#[derive(serde::Deserialize)]
+pub struct Region {
+    rect: [f32; 4],
+    size: f32,
+    weight: f32,
+    align: f32,
+    label: bool,
+}
+
+#[derive(serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Template {
     Title,
     List,
     Response,
     Verse,
+    #[serde(untagged)]
+    Regions(Vec<Region>),
 }
 
 // A session owns one compiled library. Stable IDs, never indices, cross the wire.
@@ -37,19 +57,28 @@ pub fn all() -> impl ExactSizeIterator<Item = Theme> {
     (0..THEMES.get().map_or(0, Vec::len)).map(Theme::Library)
 }
 
-pub fn layout(t: Theme, p: &Page) -> Option<Template> {
+pub fn layout(t: Theme, p: &Page) -> Option<&'static Template> {
     let Theme::Library(i) = t else { return None };
-    let template = *get(i).layouts.get(&p.design)?;
-    let count = if matches!(template, Template::Title) {
-        1
-    } else {
-        2
+    let template = get(i).layouts.get(&p.design)?;
+    let count = match template {
+        Template::Title => 1,
+        // Regions bind only boxes and a footer. Keep explicit headings visible.
+        Template::Regions(_) if !p.heading.is_empty() => return None,
+        Template::Regions(regions) => regions.len(),
+        _ => 2,
     };
     (p.mode == Mode::Auto && !p.song && p.boxes.len() == count).then_some(template)
 }
 
+fn art_index(i: usize) -> usize {
+    if let Some(Theme::Library(base)) = get(i).portrait_from.as_deref().and_then(Theme::parse) {
+        return base;
+    }
+    i
+}
+
 pub fn missing(t: Theme) -> bool {
-    matches!(t, Theme::Library(i) if get(i).portrait.is_empty())
+    matches!(t, Theme::Library(i) if get(art_index(i)).portrait.is_empty())
 }
 
 #[derive(Default, serde::Deserialize)]
@@ -62,12 +91,12 @@ pub struct Cue {
 }
 
 impl Template {
-    pub fn portrait(self) -> bool {
+    pub fn portrait(&self) -> bool {
         matches!(self, Self::Title | Self::List)
     }
 
     pub fn measure(
-        self,
+        &self,
         p: &Page,
         theme: Theme,
         block: &mut impl FnMut(&str, [f32; 4], f32, f32, f32, bool),
@@ -76,6 +105,18 @@ impl Template {
         let cue = p.theme_cues.get(theme.id()).unwrap_or(&empty);
         let b = |i: usize| p.boxes.get(i).map(String::as_str).unwrap_or("");
         match self {
+            Self::Regions(regions) => {
+                for (region, text) in regions.iter().zip(&p.boxes) {
+                    block(
+                        text,
+                        region.rect,
+                        region.size,
+                        region.weight,
+                        region.align,
+                        region.label,
+                    );
+                }
+            }
             Self::Title => {
                 // Never replace the current title with stale wording after a quick edit.
                 let split = p
@@ -163,30 +204,33 @@ pub fn background(s: &State, i: usize, root: El, p: &Page, k: f32, slot: &str) -
     let template = layout(theme, p);
     let mut screen = root.fill(Color::srgb(spec.background));
     let portrait = template.filter(|t| t.portrait()).and_then(|_| {
-        s.library_art[i]
-            .get_or_init(|| service::decode(&STANDARD.decode(&spec.portrait).ok()?))
+        let art = art_index(i);
+        s.library_art[art]
+            .get_or_init(|| service::decode(&STANDARD.decode(&get(art).portrait).ok()?))
             .as_ref()
     });
-    let field = portrait.unwrap_or_else(|| {
-        s.backgrounds[&theme].get_or_init(|| {
-            let [_, r, g, b] = spec.background.to_be_bytes();
-            crate::theme::painted_background(|x, y, grain| {
-                let glow = (1. - ((x - 800.) / 1000.).powi(2) - (y / 1080.).powi(2)).max(0.);
-                let v = glow * glow * 14. + grain * 4.;
-                [
-                    (r as f32 + v) as u8,
-                    (g as f32 + v) as u8,
-                    (b as f32 + 1.6 * v) as u8,
-                ]
+    if portrait.is_some() || spec.surface.as_deref() != Some("solid") {
+        let field = portrait.unwrap_or_else(|| {
+            s.backgrounds[&theme].get_or_init(|| {
+                let [_, r, g, b] = spec.background.to_be_bytes();
+                crate::theme::painted_background(|x, y, grain| {
+                    let glow = (1. - ((x - 800.) / 1000.).powi(2) - (y / 1080.).powi(2)).max(0.);
+                    let v = glow * glow * 14. + grain * 4.;
+                    [
+                        (r as f32 + v) as u8,
+                        (g as f32 + v) as u8,
+                        (b as f32 + 1.6 * v) as u8,
+                    ]
+                })
             })
-        })
-    });
-    screen = screen.child(
-        el().key(format!("{slot}-library-{i}"))
-            .absolute(0., 0.)
-            .size(1600. * k, 900. * k)
-            .pixels_fit(field, SurfaceFit::Fill),
-    );
+        });
+        screen = screen.child(
+            el().key(format!("{slot}-library-{i}"))
+                .absolute(0., 0.)
+                .size(1600. * k, 900. * k)
+                .pixels_fit(field, SurfaceFit::Fill),
+        );
+    }
     let Some(template) = template else {
         return screen;
     };
@@ -208,6 +252,7 @@ pub fn background(s: &State, i: usize, root: El, p: &Page, k: f32, slot: &str) -
         )
     };
     match template {
+        Template::Regions(_) => screen,
         Template::Title => rule(438., 677., screen),
         Template::List => rule(438., 675., rule(438., 205., screen)),
         _ => rule(800., 158., screen),
