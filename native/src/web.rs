@@ -159,7 +159,9 @@ pub fn receive(event: &str, data: String) {
                     effect,
                 );
             }
-            "source" if s.search.is_none() && !s.settings_open => begin_edit(s, true),
+            "source" if s.search.is_none() && !s.settings_open && s.theme_preview.is_none() => {
+                begin_edit(s, true)
+            }
             "edited" => {
                 if let Some(deck) = parse(&data).pop()
                     && deck.id == s.deck().id

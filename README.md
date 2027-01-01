@@ -100,7 +100,7 @@ Click the title to switch between service collections in your library. Each coll
 
 Press **S** to search the current collection by section or slide text. Press **/** from the presenter to search the whole library. Turn on **Show skipped** to inspect alternative slides privately. Jumping to a section while live updates the audience just like a slide change, so freeze first if you want to preview privately.
 
-On slides that include their own design, **✦ Custom** appears first in the theme picker. Selecting it uses the presentation's design. Misa falls back to **Ink** on slides without a custom design and switches back to **Custom** on the next designed slide. Picking any standard theme turns off this automatic switching. Posters and black pauses stay the same in every theme. See [editing collections](docs/FORMAT.md#edit-a-collection) for weekly changes and local artwork.
+On slides that include their own design, **Custom** is available in the theme picker. Selecting it uses the presentation's design. Misa falls back to **Ink** on slides without a custom design and switches back to **Custom** on the next designed slide. Picking any standard theme turns off this automatic switching. Posters and black pauses stay the same in every theme. See [editing collections](docs/FORMAT.md#edit-a-collection) for weekly changes and local artwork.
 
 ### Correct a slide during Mass
 
@@ -165,7 +165,9 @@ The presenter starts with **Ink**. **Paper** and **Ink** share line breaks and u
 
 All 14 standard themes split long lyrics into pages. The small song title stays at the bottom across verses, while standalone title cards keep their larger type. Step through parts with the arrow keys and check warnings for paired boxes, omitted media, or small text before going live. See [Readability and certification](docs/READABILITY.md) for the full review workflow, and run `bun run certify` after library or layout changes to rebuild the song review queue in `dist/READABILITY.md`.
 
-The desktop and browser presenters list [library themes](docs/FORMAT.md#library-themes) above the standard themes. Choose **Library · Name** to use one across services and songs. Choose **Set · Sunday** in the sample library to use Sunday for services, Paper for songs and Ink for announcements. [Build a set or design your own layouts](docs/FORMAT.md#compose-a-theme-or-set). On a designed service slide, choose **Custom** to return to the original artwork and layout. If the audience is frozen, press **F** when ready.
+On a wide presenter, open the theme picker and hover over a name or use **↑** and **↓** to preview the current slide privately. Click a name or press **Enter** to apply it. Press **Esc** to cancel. On smaller screens, choose directly from the compact menu.
+
+Choose **Sunday** under **Theme sets** (shown as **Set · Sunday** in the compact menu) to use Sunday for services, Paper for songs and Ink for announcements in the sample library. A sung response inside a service keeps the service theme. Choose a single theme to stop automatic switching. If the audience is frozen, press **F** when ready. See [Choosing and building themes](docs/THEMES.md) for examples and version 2 limits.
 
 To preview after adding or changing a theme, restart `bun run start -- --data /path/to/your-library` and reload both browser tabs. The server compiles the library at startup. You can keep using the same Misa build. For desktop, recompile the library and restart [the app](native/README.md).
 

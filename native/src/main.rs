@@ -133,6 +133,7 @@ struct State {
     selected: Frame,
     jump: Option<SlideJump>,
     settings_open: bool,
+    theme_preview: Option<Theme>,
     save_failed: bool,
     live: Option<Frame>,
     transition: Transition,
@@ -249,6 +250,7 @@ impl State {
             preferred_theme: selected.theme,
             selected,
             settings_open: false,
+            theme_preview: None,
             save_failed: false,
             live: None,
             transition: Transition::Wipe,
@@ -444,21 +446,25 @@ impl State {
         });
         self.follow_or_freeze();
     }
+    fn themed_frame(&self, selection: Theme) -> Frame {
+        let page = &self.deck().pages[self.selected.page];
+        let theme = selection.for_page(page);
+        let part = if self.selected.theme.layout_key(page) == theme.layout_key(page) {
+            self.selected.part
+        } else {
+            0
+        };
+        Frame {
+            theme,
+            part,
+            ..self.selected
+        }
+    }
     fn theme(&mut self, theme: Theme) {
         self.preferred_theme = theme;
-        let page = &self.deck().pages[self.selected.page];
-        let theme = theme.for_page(page);
-        if self.selected.theme != theme {
-            let part = if self.selected.theme.layout_key(page) == theme.layout_key(page) {
-                self.selected.part
-            } else {
-                0
-            };
-            self.select(Frame {
-                theme,
-                part,
-                ..self.selected
-            });
+        let frame = self.themed_frame(theme);
+        if self.selected.theme != frame.theme {
+            self.select(frame);
             self.follow_or_freeze();
         }
     }
@@ -631,6 +637,9 @@ fn key(s: &mut State, e: &KeyEvent, tx: &mut Tx) -> bool {
     if e.mods.cmd || e.mods.ctrl || e.mods.alt {
         return false;
     }
+    if s.theme_preview.is_some() {
+        return view::theme_browser::key(s, &e.key, tx);
+    }
     if matches!(&e.key, Key::Escape) {
         if s.search.is_some() {
             close_library(s, tx);
@@ -792,6 +801,7 @@ fn main() {
         scenes: &[
             ("live", State::publish),
             ("readability", |s| s.settings_open = true),
+            ("themes", |s| s.theme_preview = Some(s.preferred_theme)),
             ("black", State::blackout),
             ("library", |s| {
                 let sample = s

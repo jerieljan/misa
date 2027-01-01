@@ -113,10 +113,13 @@ fn menu_style() -> PopupMenuStyle {
         .font_size(14.)
 }
 
-fn theme_picker(s: &State) -> El {
-    let current = match s.preferred_theme {
-        Theme::Library(i) if !super::library_theme::get(i).set.is_empty() => s.preferred_theme,
-        _ => s.selected.theme,
+pub(crate) mod theme_browser;
+
+fn theme_picker(s: &State, wide: bool) -> El {
+    let current = if s.preferred_theme.is_set() || wide {
+        s.preferred_theme
+    } else {
+        s.selected.theme
     };
     let custom = Theme::Service;
     let available = super::service::has_design(&s.deck().pages[s.selected.page]);
@@ -126,15 +129,31 @@ fn theme_picker(s: &State) -> El {
         format!("{} · {}", current.name(), s.selected.theme.name())
     };
     let mut picker = control_frame("theme", &format!("Theme: {name}"))
-        .has_popup(HasPopup::Menu)
+        .help(format!("Choose theme · {name}"))
+        .max_w(if wide { 210. } else { 114. })
         .press_on_return()
         .gap(6.);
     if current == custom {
         picker = picker.child(icon(&CUSTOM_ICON, 14.).color(c(GOLD)));
     }
+    let caption = if !wide && current != s.selected.theme {
+        col()
+            .child(label(current.name(), 12., GOLD).truncate())
+            .child(label(s.selected.theme.name(), 14., WHITE).truncate())
+    } else {
+        label(name, 14., WHITE).truncate()
+    };
+    let picker = picker
+        .child(caption.min_w(0.).shrink())
+        .child(icon(&CHEVRON_DOWN, 14.).color(c(MUTED)));
+    if wide {
+        return picker
+            .has_popup(HasPopup::Dialog)
+            .expanded(s.theme_preview.is_some())
+            .on_press(theme_browser::open);
+    }
     picker
-        .child(label(name, 14., WHITE))
-        .child(icon(&CHEVRON_DOWN, 14.).color(c(MUTED)))
+        .has_popup(HasPopup::Menu)
         .on_press(move |_: &mut State, tx: &mut Tx| {
             let mut menu = PopupMenu::new().style(menu_style());
             if available {
@@ -148,12 +167,7 @@ fn theme_picker(s: &State) -> El {
             if super::library_theme::all().len() > 0 {
                 menu = menu
                     .items(super::library_theme::all().map(|theme| {
-                        let group = match theme {
-                            Theme::Library(i) if !super::library_theme::get(i).set.is_empty() => {
-                                "Set"
-                            }
-                            _ => "Library",
-                        };
+                        let group = if theme.is_set() { "Set" } else { "Library" };
                         PopupItem::new(theme.id(), format!("{group} · {}", theme.name()))
                             .checked(theme == current)
                     }))
@@ -1559,20 +1573,22 @@ fn settings(s: &State, w: f32, h: f32) -> El {
     panel
 }
 
-fn pickers(s: &State, compact: bool) -> El {
+fn pickers(s: &State, w: f32, wide: bool) -> El {
+    let compact = !wide || w < 1170.;
     row()
         .items_center()
         .gap(if compact { 6. } else { 10. })
-        .child(theme_picker(s))
+        .child(theme_picker(s, wide))
         .child(readability_button(s))
         .child(transition_picker(s.transition, compact))
 }
 
-fn presentation_controls(s: &State, compact: bool, separate_pickers: bool) -> El {
+fn presentation_controls(s: &State, w: f32, wide: bool) -> El {
+    let compact = !wide || w < 1170.;
     let mut actions = row().items_center().gap(if compact { 6. } else { 10. });
     if s.search.is_none() {
-        if !separate_pickers {
-            actions = actions.child(pickers(s, compact));
+        if w >= 530. {
+            actions = actions.child(pickers(s, w, wide));
         }
         if !s.audience_open && cfg!(target_arch = "wasm32") {
             actions = actions.child(label("Disconnected", 14., LIVE));
@@ -1620,7 +1636,9 @@ fn paging(s: &State, cx: &Cx<State>, width: f32) -> El {
 
 pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     #[cfg(target_arch = "wasm32")]
-    super::web::enable_edit_shortcut(s.search.is_none() && !s.settings_open);
+    super::web::enable_edit_shortcut(
+        s.search.is_none() && !s.settings_open && s.theme_preview.is_none(),
+    );
     let (w, h) = cx.window_size();
     if s.search.is_some() {
         cx.press_on_return();
@@ -1630,7 +1648,9 @@ pub fn presenter(s: &State, cx: &mut Cx<State>) -> El {
     } else {
         wide(s, cx, w, h)
     };
-    if s.settings_open && s.search.is_none() {
+    if let Some(candidate) = s.theme_preview {
+        root.child(theme_browser::dialog(s, candidate, w, h))
+    } else if s.settings_open && s.search.is_none() {
         root.child(settings(s, w, h))
     } else {
         root
@@ -1835,7 +1855,7 @@ fn wide(s: &State, cx: &mut Cx<State>, w: f32, h: f32) -> El {
         .w_full()
         .h_full()
         .fill(c(INK))
-        .child(bar.child(presentation_controls(s, w < 1170., false)));
+        .child(bar.child(presentation_controls(s, w, true)));
     if browsing {
         return root.child(library(s, cx, w, h - 66.));
     }
@@ -2042,11 +2062,11 @@ fn compact(s: &State, cx: &Cx<State>, w: f32, h: f32) -> El {
     };
     let separate_pickers = w < 530.;
     let header = if separate_pickers && !browsing {
-        header.child(pickers(s, true))
+        header.child(pickers(s, w, false))
     } else {
         header
     };
-    let actions = presentation_controls(s, true, separate_pickers);
+    let actions = presentation_controls(s, w, false);
     let single_row = w >= 760.;
     let header = if single_row {
         col().child(header.child(actions))

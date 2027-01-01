@@ -7,6 +7,7 @@ Start with the [sample rehearsal](../examples/sample-library/README.md) to switc
 | Run the browser presenter and connect a display | [Project README](../README.md) |
 | Build the desktop app or rehearse without a live display | [Desktop guide](../native/README.md) |
 | Write slides, repeat a refrain or group service sections | [Presentation format](FORMAT.md) |
+| Combine themes for services and songs or check version 2 limits | [Choosing and building themes](THEMES.md) |
 | Adjust text for a venue or check a library | [Readability and certification](READABILITY.md) |
 | Understand how authored slides become displayed pages | [Project foundations](FOUNDATIONS.md) |
 

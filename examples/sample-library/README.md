@@ -16,7 +16,7 @@ For a closer look at the hierarchy, open [Call and Response](presentations/servi
 
 ## Try a theme set
 
-Choose **Set · Sunday** and open **Rehearsal Responses → Call and Response**. The prompt and response occupy separate columns. Switch to **Set Out Another Chair** and check that the song uses Paper. Press **R** to restore the same service slide in Sunday. Compare it with **Library · Dusk**. [Sunday](themes/sunday/theme.json) inherits [Dusk’s layouts](themes/dusk/theme.json), changes the palette and assigns themes by deck kind. Choosing Paper or Ink directly turns off the set.
+Choose **Sunday** under **Theme sets** (**Set · Sunday** on compact screens) and open **Rehearsal Responses → Call and Response**. The prompt and response occupy separate columns. Switch to **Set Out Another Chair** and check that the song uses Paper. Press **R** to restore the same service slide in Sunday. Compare it with **Dusk** under **Library**. See the [walkthrough](../../docs/THEMES.md#try-a-service-and-a-song) for the expected assignments. [Sunday](themes/sunday/theme.json) inherits [Dusk’s layouts](themes/dusk/theme.json), changes the palette and assigns themes by deck kind. Choosing Paper or Ink directly turns off the set.
 
 ## Compare the songs
 

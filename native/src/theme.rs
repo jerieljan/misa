@@ -114,16 +114,24 @@ impl Theme {
             Self::Ink
         })
     }
-    pub fn for_page(self, page: &Page) -> Self {
+    pub fn is_set(self) -> bool {
+        matches!(self, Self::Library(i) if !crate::library_theme::get(i).set.is_empty())
+    }
+
+    pub fn for_kind(self, kind: &str) -> Self {
         // Resolve exactly once. A route selects the target's appearance, never its routes.
-        let theme = match self {
+        match self {
             Self::Library(i) => crate::library_theme::get(i)
                 .set
-                .get(&page.kind)
+                .get(kind)
                 .and_then(|id| Self::parse(id))
                 .unwrap_or(self),
             _ => self,
-        };
+        }
+    }
+
+    pub fn for_page(self, page: &Page) -> Self {
+        let theme = self.for_kind(&page.kind);
         if theme == Self::Service && !crate::service::has_design(page) {
             Self::Ink
         } else {

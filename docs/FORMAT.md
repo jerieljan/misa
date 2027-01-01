@@ -187,11 +187,11 @@ Our Community Gathering
 
 For a response or verse, set `lines` to an array of strings for alternate body breaks. Misa checks every word and punctuation mark against the source. A quick edit takes priority over the alternate breaks. Other themes use the original boxes.
 
-Restart the server and reload both tabs after changing themes. For desktop, compile the library again and restart Misa. Choose **Library · Evening** from the theme menu. The [launch guide](../README.md#themes) covers switching and projection. No player rebuild is needed. The legacy React presenter and portable viewer use their own themes.
+Restart the server and reload both tabs after changing themes. For desktop, compile the library again and restart Misa. Choose **Evening** under **Library** (**Library · Evening** on compact screens). The [launch guide](../README.md#themes) covers switching and projection. No player rebuild is needed. The legacy React presenter and portable viewer use their own themes.
 
 ### Compose a theme or set
 
-Keep an existing four-template manifest as it is. Use `"format": "theme/2"` for new compositions, type choices and sets. Start by copying [Dusk](../examples/sample-library/themes/dusk/theme.json) into your library. The following example uses Ink's typography and places two speakers side by side.
+See [Choosing and building themes](THEMES.md) for a service and song walkthrough and a summary of supported features. Keep an existing four-template manifest as it is. Use `"format": "theme/2"` for new compositions, type choices and sets. Start by copying [Dusk](../examples/sample-library/themes/dusk/theme.json) into your library. The following example uses Ink's typography and places two speakers side by side.
 
 ```json
 {
@@ -210,7 +210,7 @@ Keep an existing four-template manifest as it is. Use `"format": "theme/2"` for 
 }
 ```
 
-Choose **Set · Violet** to use Violet on services, Paper on songs and Ink on announcements. A sung response inside a service stays in the service theme. Each key matches a deck's `kind`. Values are standard IDs such as `paper`, `ink`, `service` for Custom, or full library IDs such as `library:dusk`. A route uses only the target's appearance. Missing targets produce a build warning and use the set's appearance. Choosing another theme replaces the set. The operator's selection controls playback.
+Choose **Violet** under **Theme sets** (**Set · Violet** on compact screens) to use Violet on services, Paper on songs and Ink on announcements. A sung response inside a service stays in the service theme. Each key matches a deck's `kind`. Values are standard IDs such as `paper`, `ink`, `service` for Custom, or full library IDs such as `library:dusk`. A route uses only the target's appearance. Missing targets produce a build warning and use the set's appearance. Choosing another theme replaces the set. The operator's selection controls playback.
 
 #### Create variations
 
